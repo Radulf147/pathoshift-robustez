@@ -1,0 +1,19 @@
+# Dados e modelos (fora do git)
+data/
+modelos/
+
+# Ambiente
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Sistema / editor
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Arquivos locais do Claude Code
+CLAUDE.md
+.claude/
