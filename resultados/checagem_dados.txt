@@ -1,0 +1,57 @@
+== Numero de linhas
+train.csv: 9000 (esperado 9000)
+validation.csv: 2250 (esperado 2250)
+robustness.csv: 2250 (esperado 2250)
+labels.csv: 11250 (esperado 11250)
+image_id repetido dentro do treino: 0
+image_id repetido dentro da validacao: 0
+
+== Caminhos de imagem (raiz: C:\Users\Raul Nascimento\Documents\rural\processamento-de-imagem\trabalho\data)
+train.csv: 0 existem, 9000 faltando
+  exemplo faltando: NCT-CRC-HE-100K-NONORM/ADI/ADI-AAAFLCLY.tif
+  exemplo faltando: NCT-CRC-HE-100K-NONORM/ADI/ADI-AACFRSNF.tif
+  exemplo faltando: NCT-CRC-HE-100K-NONORM/ADI/ADI-AACHYGCY.tif
+validation.csv: 0 existem, 2250 faltando
+  exemplo faltando: NCT-CRC-HE-100K-NONORM/ADI/ADI-CLLCEYMI.tif
+  exemplo faltando: NCT-CRC-HE-100K-NONORM/ADI/ADI-CLLLIDRP.tif
+  exemplo faltando: NCT-CRC-HE-100K-NONORM/ADI/ADI-CLLRDNRH.tif
+
+== Contagem por classe (fonte: labels.csv)
+image_id dos manifestos sem rotulo no labels.csv: 0
+classe    treino  validacao
+ADI         1000        250
+BACK        1000        250
+DEB         1000        250
+LYM         1000        250
+MUC         1000        250
+MUS         1000        250
+NORM        1000        250
+STR         1000        250
+TUM         1000        250
+rotulos fora das 9 classes: nenhum
+ids com split diferente do manifesto: 0
+linhas em que a coluna label do manifesto difere do labels.csv: 0
+
+== Sobreposicao treino x validacao
+image_id em comum: 0
+image_path em comum: 0
+
+== robustness.csv
+source_image_id que nao esta em validation.csv: 0
+source_image_path diferente do image_path da validacao: 0
+imagens de validacao sem linha de robustez: 0
+source_image_id repetido: 0
+image_id repetido em robustness.csv: 0
+linhas por perturbacao:
+  brightness_contrast: 563
+  gaussian_blur: 562
+  gaussian_noise: 562
+  jpeg: 563
+parametros usados por perturbacao:
+  brightness_contrast | brightness=0.15;contrast=1.20: 563
+  gaussian_blur | sigma=1.2: 562
+  gaussian_noise | stddev=12: 562
+  jpeg | quality=35: 563
+
+== Amostra de 20 imagens (seed 42)
+Pillow e numpy nao estao instalados, nao da para abrir as imagens

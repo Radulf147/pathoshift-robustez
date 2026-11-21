@@ -1,5 +1,6 @@
-# Dados e modelos (fora do git)
+# Dados, enunciado e modelos (fora do git)
 data/
+docs/
 modelos/
 
 # Ambiente
@@ -17,3 +18,11 @@ Thumbs.db
 # Arquivos locais do Claude Code
 CLAUDE.md
 .claude/
+
+referencias/
+*.zip
+*.aux
+*.log
+*.bbl
+*.blg
+*.synctex.gz
