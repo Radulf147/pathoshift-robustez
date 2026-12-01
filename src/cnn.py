@@ -1,14 +1,17 @@
 # Familia B: Dataset, criacao da CNN, treino e predicao.
 
 import random
+import time
 
 import numpy as np
+import pandas as pd
 import torch
+from sklearn.metrics import f1_score
 from torch import nn
 from torch.utils.data import DataLoader, Dataset
 from torchvision import models
 
-from config import CLASSES
+from config import CLASSES, DECAIMENTO, EPOCAS, LOTE, WORKERS
 from dados import abrir_imagem
 
 # media e desvio do ImageNet, um valor por canal
@@ -57,9 +60,11 @@ class PatchDataset(Dataset):
 
 def criar_loader(dataset, lote, device, seed, embaralhar=False, workers=0):
     # o gerador controla a ordem dos lotes e os aumentos feitos nos workers
+    # os workers ficam abertos entre as epocas, porque abrir de novo demora no Windows
     gerador = torch.Generator().manual_seed(seed)
     return DataLoader(dataset, batch_size=lote, shuffle=embaralhar, num_workers=workers,
-                      pin_memory=device.type == "cuda", generator=gerador)
+                      pin_memory=device.type == "cuda", generator=gerador,
+                      persistent_workers=workers > 0)
 
 
 def criar_modelo(arquitetura, imagenet=True):
@@ -109,3 +114,39 @@ def prever(modelo, lotes, device):
             saida = modelo(x.to(device))
             partes.append(torch.softmax(saida, dim=1).cpu())
     return torch.cat(partes).numpy()
+
+
+def treinar(arquitetura, taxa, seed, treino, validacao, device, epocas=EPOCAS):
+    # receita completa. Devolve o modelo da ultima epoca e a curva, com uma linha por epoca
+    # a seed controla a camada final nova, a ordem dos lotes e os aumentos
+    fixar_seed(seed)
+    lotes_treino = criar_loader(treino, LOTE, device, seed, embaralhar=True, workers=WORKERS)
+    # a validacao e pequena e le sem workers, para sobrar RAM
+    lotes_val = criar_loader(validacao, LOTE, device, seed)
+    modelo = criar_modelo(arquitetura).to(device)
+    otimizador = torch.optim.AdamW(modelo.parameters(), lr=taxa, weight_decay=DECAIMENTO)
+    # a taxa muda uma vez por epoca e desce em cosseno ate o fim do treino
+    agenda = torch.optim.lr_scheduler.CosineAnnealingLR(otimizador, T_max=epocas)
+    scaler = torch.amp.GradScaler(device.type, enabled=device.type == "cuda")
+
+    curva = []
+    for epoca in range(1, epocas + 1):
+        inicio = time.perf_counter()
+        taxa_da_epoca = otimizador.param_groups[0]["lr"]
+        perda = treinar_epoca(modelo, lotes_treino, otimizador, scaler, device)
+        agenda.step()
+
+        # o F1 da validacao so serve para ver a curva, nao escolhe a epoca
+        previstos = prever(modelo, lotes_val, device).argmax(axis=1)
+        f1 = f1_score(validacao.rotulos, previstos, labels=list(range(len(CLASSES))),
+                      average=None, zero_division=0)
+        segundos = time.perf_counter() - inicio
+
+        linha = {"epoca": epoca, "taxa": taxa_da_epoca, "perda_treino": perda,
+                 "f1_macro": f1.mean(), "segundos": segundos}
+        for classe, valor in zip(CLASSES, f1):
+            linha[f"f1_{classe}"] = valor
+        curva.append(linha)
+        print(f"epoca {epoca}/{epocas}: perda {perda:.4f}, F1-macro {f1.mean():.4f}, "
+              f"{segundos:.1f} s", flush=True)
+    return modelo, pd.DataFrame(curva)
