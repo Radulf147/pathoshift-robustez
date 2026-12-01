@@ -6,15 +6,9 @@ labels.csv: 11250 (esperado 11250)
 image_id repetido dentro do treino: 0
 image_id repetido dentro da validacao: 0
 
-== Caminhos de imagem (raiz: C:\Users\Raul Nascimento\Documents\rural\processamento-de-imagem\trabalho\data)
-train.csv: 0 existem, 9000 faltando
-  exemplo faltando: NCT-CRC-HE-100K-NONORM/ADI/ADI-AAAFLCLY.tif
-  exemplo faltando: NCT-CRC-HE-100K-NONORM/ADI/ADI-AACFRSNF.tif
-  exemplo faltando: NCT-CRC-HE-100K-NONORM/ADI/ADI-AACHYGCY.tif
-validation.csv: 0 existem, 2250 faltando
-  exemplo faltando: NCT-CRC-HE-100K-NONORM/ADI/ADI-CLLCEYMI.tif
-  exemplo faltando: NCT-CRC-HE-100K-NONORM/ADI/ADI-CLLLIDRP.tif
-  exemplo faltando: NCT-CRC-HE-100K-NONORM/ADI/ADI-CLLRDNRH.tif
+== Caminhos de imagem (raiz: data\PathoShift-CRC-kit)
+train.csv: 9000 existem, 0 faltando
+validation.csv: 2250 existem, 0 faltando
 
 == Contagem por classe (fonte: labels.csv)
 image_id dos manifestos sem rotulo no labels.csv: 0
@@ -54,4 +48,23 @@ parametros usados por perturbacao:
   jpeg | quality=35: 563
 
 == Amostra de 20 imagens (seed 42)
-Pillow e numpy nao estao instalados, nao da para abrir as imagens
+MUS_MUS-CPAPASNE: tamanho=(224, 224) modo=RGB shape=(224, 224, 3) dtype=uint8 min=4 max=255
+BACK_BACK-CAMDIGKS: tamanho=(224, 224) modo=RGB shape=(224, 224, 3) dtype=uint8 min=213 max=250
+ADI_ADI-ANPAHKGT: tamanho=(224, 224) modo=RGB shape=(224, 224, 3) dtype=uint8 min=75 max=255
+MUC_MUC-CEQGKECW: tamanho=(224, 224) modo=RGB shape=(224, 224, 3) dtype=uint8 min=14 max=255
+MUC_MUC-AARIFFQY: tamanho=(224, 224) modo=RGB shape=(224, 224, 3) dtype=uint8 min=30 max=255
+LYM_LYM-CCFCIKFQ: tamanho=(224, 224) modo=RGB shape=(224, 224, 3) dtype=uint8 min=0 max=255
+DEB_DEB-ALVWNANI: tamanho=(224, 224) modo=RGB shape=(224, 224, 3) dtype=uint8 min=39 max=255
+BACK_BACK-ATRFITDC: tamanho=(224, 224) modo=RGB shape=(224, 224, 3) dtype=uint8 min=164 max=244
+TUM_TUM-CMATFWMK: tamanho=(224, 224) modo=RGB shape=(224, 224, 3) dtype=uint8 min=22 max=255
+TUM_TUM-CHFHRNML: tamanho=(224, 224) modo=RGB shape=(224, 224, 3) dtype=uint8 min=28 max=255
+BACK_BACK-AMLYQEYH: tamanho=(224, 224) modo=RGB shape=(224, 224, 3) dtype=uint8 min=220 max=249
+DEB_DEB-DANYRLDN: tamanho=(224, 224) modo=RGB shape=(224, 224, 3) dtype=uint8 min=13 max=255
+NORM_NORM-DAILRKTH: tamanho=(224, 224) modo=RGB shape=(224, 224, 3) dtype=uint8 min=6 max=255
+ADI_ADI-ASDQLTGC: tamanho=(224, 224) modo=RGB shape=(224, 224, 3) dtype=uint8 min=23 max=255
+ADI_ADI-ARAFPSKK: tamanho=(224, 224) modo=RGB shape=(224, 224, 3) dtype=uint8 min=36 max=254
+BACK_BACK-AQIYWEYQ: tamanho=(224, 224) modo=RGB shape=(224, 224, 3) dtype=uint8 min=175 max=248
+LYM_LYM-AYCGLGAH: tamanho=(224, 224) modo=RGB shape=(224, 224, 3) dtype=uint8 min=0 max=255
+LYM_LYM-CHLIMWTV: tamanho=(224, 224) modo=RGB shape=(224, 224, 3) dtype=uint8 min=0 max=255
+TUM_TUM-AKAKWHTV: tamanho=(224, 224) modo=RGB shape=(224, 224, 3) dtype=uint8 min=1 max=255
+LYM_LYM-CWCRHDQP: tamanho=(224, 224) modo=RGB shape=(224, 224, 3) dtype=uint8 min=0 max=255

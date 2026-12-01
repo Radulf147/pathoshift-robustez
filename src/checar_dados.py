@@ -11,7 +11,7 @@ from collections import Counter
 random.seed(42)
 
 PASTA_MANIFESTOS = os.path.join("data", "PathoShift-CRC-kit", "manifests")
-RAIZ_IMAGENS = sys.argv[1] if len(sys.argv) > 1 else "data"
+RAIZ_IMAGENS = sys.argv[1] if len(sys.argv) > 1 else os.path.join("data", "PathoShift-CRC-kit")
 SAIDA = os.path.join("resultados", "checagem_dados.txt")
 CLASSES = ["ADI", "BACK", "DEB", "LYM", "MUC", "MUS", "NORM", "STR", "TUM"]
 
@@ -47,7 +47,7 @@ mostrar(f"image_id repetido dentro da validacao: {len(ids_val) - len(set(ids_val
 mostrar()
 
 # 2. caminhos de imagem
-mostrar(f"== Caminhos de imagem (raiz: {os.path.abspath(RAIZ_IMAGENS)})")
+mostrar(f"== Caminhos de imagem (raiz: {RAIZ_IMAGENS})")
 for nome, manifesto in [("train.csv", treino), ("validation.csv", validacao)]:
     faltando = [l["image_path"] for l in manifesto
                 if not os.path.isfile(os.path.join(RAIZ_IMAGENS, l["image_path"]))]
