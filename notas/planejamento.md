@@ -151,7 +151,7 @@ Etapa 1.3. Família B: arquitetura e baseline convolucional (B-M1)
   2. Treinar o B-M1 com EfficientNet-B0, ResNet-50 e ConvNeXt-Tiny e com as taxas 1e-4 e 3e-4, todos com a seed 42 e 20 épocas (seis treinos), guardando o F1-macro na validação limpa a cada época.
   3. Anotar o F1-macro de cada combinação na validação limpa, na última época.
   4. Medir, em CPU com 4 threads, o tempo para prever o manifesto de validação inteiro, contando a leitura das imagens. Eliminar quem passar de 5 minutos, para sobrar margem até os 10 do enunciado.
-  5. Escolher a combinação de maior F1-macro entre as arquiteturas que passaram. Se o F1 dela ainda subir mais de 0,5 ponto nas últimas 3 épocas, passar todos os treinos para 30 épocas e treinar a escolhida de novo.
+  5. Escolher a combinação de maior F1-macro entre as arquiteturas que passaram. Se a diferença de F1-macro entre a melhor combinação e a melhor combinação com a EfficientNet-B0 for menor que 0,5 ponto, fica a EfficientNet-B0, que é a mais leve e deixa o resto dos treinos cabendo no prazo. Se o F1 dela ainda subir mais de 0,5 ponto nas últimas 3 épocas, passar todos os treinos para 30 épocas e treinar a escolhida de novo.
   6. Congelar a receita e treinar a escolhida com as seeds 43 e 44.
   7. Registrar tudo no log, com o tempo de treino de cada uma.
 - Produz: modelos/B-M1_seed42.pt, seed43 e seed44, resultados/B-M1/ e a escolha da arquitetura no log.
@@ -429,7 +429,7 @@ EA3. Técnicas A e B. Decididas na etapa 1.6, depois do diagnóstico.
 
 EA4. Receita de treino da família B. Decidido.
 
-- Decidido: a receita da arquitetura, seção 7. A arquitetura, a taxa de aprendizado (1e-4 ou 3e-4) e a confirmação das 20 épocas saem do B-M1 com a seed 42, na validação limpa, em seis treinos. Depois a receita fica congelada para todas as variantes e seeds. A validação estressada não entra nessa escolha.
+- Decidido: a receita da arquitetura, seção 7. A arquitetura, a taxa de aprendizado (1e-4 ou 3e-4) e a confirmação das 20 épocas saem do B-M1 com a seed 42, na validação limpa, em seis treinos. Se a melhor combinação ficar a menos de 0,5 ponto da melhor com a EfficientNet-B0, fica a EfficientNet-B0. Depois a receita fica congelada para todas as variantes e seeds. A validação estressada não entra nessa escolha. Lote 64 confirmado na etapa 0.5 para as três redes.
 
 EA5. Detalhes da regra de escolha: exigir que o final supere o A-M1 e desempatar pela simplicidade. Antes da etapa 1.8.
 
@@ -463,7 +463,7 @@ EA11. Pesos do modelo final no zip.
 
 EA12. Hardware dos resultados finais.
 
-- Definido: notebook do Raul, com Intel Core 5 210H (8 núcleos e 12 threads, a conferir no Gerenciador de Tarefas), 16 GB de RAM, GPU RTX 3050 de 6 GB e Windows 11 25H2. Como o processador tem mais de 4 núcleos, a medição de tempo em CPU limita o PyTorch a 4 threads com torch.set_num_threads(4).
+- Definido: notebook do Raul, com Intel Core 5 210H (12 threads), 16 GB de RAM, GPU RTX 3050 de 6 GB e Windows 11 25H2. Como o processador tem mais de 4 núcleos, a medição de tempo em CPU limita o PyTorch a 4 threads com torch.set_num_threads(4).
 
 EA13. Divisão de tarefas.
 
@@ -504,3 +504,4 @@ EA16. Divisão entre scripts e notebooks.
 | 2 | 30/11/2026 | Duas famílias de classificadores (clássica e CNN), GPU do notebook do Raul, PyTorch, receita de treino da CNN, três seeds na família B, regra de escolha unificada, hipóteses H1 a H4. Cronograma retirado, porque o grupo cuida dele por fora |
 | 3 | 30/11/2026 | Regressão logística escolhida para a família A. Hardware do notebook registrado |
 | 4 | 30/11/2026 | Intensidades da validação estressada e receita da CNN decididas. Arquitetura, taxa de aprendizado e épocas escolhidas no B-M1 |
+| 5 | 01/12/2026 | Resultados do teste de ambiente: lote 64 cabe nas três redes. Desempate a favor da EfficientNet-B0 abaixo de 0,5 ponto |

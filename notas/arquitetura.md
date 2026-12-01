@@ -142,13 +142,13 @@ Candidatas, todas com pesos do ImageNet no torchvision:
 | ResNet-50 | 25,6M | 4,09 | Referência clássica |
 | ConvNeXt-Tiny | 28,6M | 4,46 | Arquitetura convolucional mais recente |
 
-Escolha da arquitetura e da taxa de aprendizado (decidido, EA4): treinamos o B-M1 com as três arquiteturas e as taxas 1e-4 e 3e-4, todos com a seed 42 e 20 épocas, o que dá seis treinos. Guardamos o F1-macro na validação limpa a cada época, só para ver se a curva estabilizou. Fica a combinação de maior F1-macro na última época, entre as arquiteturas que preveem o manifesto de validação inteiro em até 5 minutos em CPU com 4 threads, contando a leitura das imagens. A margem até os 10 minutos do enunciado cobre máquinas mais lentas que a nossa. Se o F1 da combinação escolhida ainda subir mais de 0,5 ponto nas últimas 3 épocas, todos os treinos passam a 30 épocas e a escolhida é treinada de novo. Depois disso a receita fica congelada para todas as variantes e seeds. A validação estressada não entra nessa escolha.
+Escolha da arquitetura e da taxa de aprendizado (decidido, EA4): treinamos o B-M1 com as três arquiteturas e as taxas 1e-4 e 3e-4, todos com a seed 42 e 20 épocas, o que dá seis treinos. Guardamos o F1-macro na validação limpa a cada época, só para ver se a curva estabilizou. Fica a combinação de maior F1-macro na última época, entre as arquiteturas que preveem o manifesto de validação inteiro em até 5 minutos em CPU com 4 threads, contando a leitura das imagens. A margem até os 10 minutos do enunciado cobre máquinas mais lentas que a nossa. Se a diferença de F1-macro entre a melhor combinação e a melhor combinação com a EfficientNet-B0 for menor que 0,5 ponto, fica a EfficientNet-B0, que é a mais leve e deixa o resto dos treinos cabendo no prazo. Se o F1 da combinação escolhida ainda subir mais de 0,5 ponto nas últimas 3 épocas, todos os treinos passam a 30 épocas e a escolhida é treinada de novo. Depois disso a receita fica congelada para todas as variantes e seeds. A validação estressada não entra nessa escolha.
 
 Receita de treino, igual para todas as variantes (decidido, EA4):
 
 - Entrada de 224×224 normalizada com a média e o desvio do ImageNet.
 - Aumentos geométricos em todos os modelos: espelhamento horizontal, espelhamento vertical e giros de 90°, porque tecido não tem orientação. Variação de cor, desfoque, ruído e JPEG só entram nos modelos com aumentação.
-- AdamW com a taxa de aprendizado escolhida (1e-4 ou 3e-4) e decaimento de peso 1e-4, taxa em cosseno ao longo de 20 épocas, lote de 64 e precisão mista. Se alguma arquitetura não couber na GPU com 64, o lote passa a 32 em todas.
+- AdamW com a taxa de aprendizado escolhida (1e-4 ou 3e-4) e decaimento de peso 1e-4, taxa em cosseno ao longo de 20 épocas, lote de 64 e precisão mista. No teste da etapa 0.5, o lote 64 coube nas três redes (pico reservado de 3,1 GiB na EfficientNet-B0, 3,4 GiB na ResNet-50 e 4,3 GiB na ConvNeXt-Tiny, com erro a partir de 5,25 GiB).
 - Sem parada antecipada: usamos o modelo da última época.
 - Seeds 42, 43 e 44, que controlam a inicialização da camada final, a ordem dos lotes e os aumentos.
 
