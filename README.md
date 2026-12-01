@@ -13,7 +13,6 @@ pathoshift/
 ├── modelos/       # modelos treinados (fora do git)
 ├── resultados/    # CSVs de predição, métricas, figuras, log
 ├── relatorio/
-├── CLAUDE.md
 ├── README.md
 ├── requirements.txt
 └── .gitignore
