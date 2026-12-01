@@ -22,3 +22,6 @@ referencias/
 *.bbl
 *.blg
 *.synctex.gz
+
+# Testes de ambiente
+resultados/teste_*/

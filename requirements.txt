@@ -7,3 +7,5 @@ opencv-python==5.1.0.95
 pillow==13.0.0
 tqdm==4.70.1
 jupyter==1.1.1
+torch==2.15.0
+torchvision==0.29.1
