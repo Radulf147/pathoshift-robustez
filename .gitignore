@@ -15,10 +15,6 @@ __pycache__/
 Thumbs.db
 .vscode/
 
-# Arquivos locais do Claude Code
-CLAUDE.md
-.claude/
-
 referencias/
 *.zip
 *.aux
