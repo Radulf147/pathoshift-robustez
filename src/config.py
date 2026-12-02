@@ -16,3 +16,13 @@ EPOCAS = 20
 LOTE = 64
 DECAIMENTO = 1e-4
 WORKERS = 2  # os aumentos dependem deste numero, entao ele fica igual em todos os treinos
+
+# escolhidas na etapa 1.3 e congeladas (notas/decisoes.md, D7 e D8)
+ARQUITETURA = "efficientnet_b0"
+TAXA = 1e-4
+
+# o que muda em cada modelo da familia B. M2 a M5 entram aqui quando
+# o pre-processamento e as perturbacoes existirem
+MODELOS_B = {
+    "B-M1": {"preproc": None, "aumentacao": False},
+}

@@ -150,3 +150,10 @@ def treinar(arquitetura, taxa, seed, treino, validacao, device, epocas=EPOCAS):
         print(f"epoca {epoca}/{epocas}: perda {perda:.4f}, F1-macro {f1.mean():.4f}, "
               f"{segundos:.1f} s", flush=True)
     return modelo, pd.DataFrame(curva)
+
+
+def salvar_pesos(modelo, arquivo):
+    # grava com outro nome e renomeia, para um arquivo cortado no meio nao valer como pronto
+    temporario = arquivo.with_suffix(".tmp")
+    torch.save(modelo.state_dict(), temporario)
+    temporario.replace(arquivo)
