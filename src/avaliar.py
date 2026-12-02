@@ -1,11 +1,21 @@
-# Avaliacao. Por enquanto so chama o avaliador oficial. As metricas da
-# validacao estressada entram aqui na etapa 1.4.
+# Avaliacao: chama o avaliador oficial e calcula as metricas em Python, que servem
+# para a validacao estressada. O rotulo vem sempre do labels.csv.
+# Uso:
+#   python src/avaliar.py conferir <modelo> <seed>   compara Python e avaliador na validacao limpa
+#   python src/avaliar.py resumo <modelo>            junta a validacao estressada das 3 seeds
 
 import json
 import subprocess
 import sys
 
-from config import PASTA_KIT, PASTA_MANIFESTOS
+import numpy as np
+import pandas as pd
+from sklearn.metrics import confusion_matrix, f1_score
+
+from config import CLASSES, CONDICOES, PASTA_KIT, PASTA_MANIFESTOS, PASTA_RESULTADOS
+from dados import ler_rotulos
+
+SEEDS = [42, 43, 44]
 
 
 def rodar_avaliador(manifesto, predicoes, saida):
@@ -18,3 +28,175 @@ def rodar_avaliador(manifesto, predicoes, saida):
         sys.exit(f"o avaliador recusou {predicoes} (codigo {r.returncode}): {r.stderr}")
     with open(saida, encoding="utf-8") as f:
         return json.load(f)
+
+
+def metricas(rotulos, previstos):
+    # rotulos e previstos sao numeros de 0 a 8
+    # matriz: linha e a classe real, coluna e a prevista, como no avaliador
+    classes = list(range(len(CLASSES)))
+    f1 = f1_score(rotulos, previstos, labels=classes, average=None, zero_division=0)
+    return {"acuracia": np.mean(np.array(rotulos) == np.array(previstos)),
+            "f1_macro": f1.mean(), "f1": f1,
+            "matriz": confusion_matrix(rotulos, previstos, labels=classes)}
+
+
+def metricas_csv(arquivo, coluna_id="image_id"):
+    # metricas de um CSV de predicoes, com o rotulo buscado no labels.csv pelo id
+    tabela = pd.read_csv(arquivo)
+    previstos = [CLASSES.index(c) for c in tabela["predicted_label"]]
+    return metricas(ler_rotulos(tabela[coluna_id]), previstos)
+
+
+def tabela_estressada(predicoes, f1_limpo):
+    # uma linha por condicao, na ordem do config. A queda e o F1-macro limpo menos o da condicao
+    linhas = []
+    for tipo, niveis in CONDICOES.items():
+        for nivel, parametros in niveis.items():
+            parte = predicoes[(predicoes["tipo"] == tipo) & (predicoes["nivel"] == nivel)]
+            m = metricas(ler_rotulos(parte["source_image_id"]),
+                         [CLASSES.index(c) for c in parte["predicted_label"]])
+            linha = {"tipo": tipo, "nivel": nivel, "parametros": parametros, "imagens": len(parte),
+                     "f1_macro": m["f1_macro"], "queda": f1_limpo - m["f1_macro"]}
+            for classe, valor in zip(CLASSES, m["f1"]):
+                linha[f"f1_{classe}"] = valor
+            linhas.append(linha)
+    return pd.DataFrame(linhas)
+
+
+def conferir(modelo, seed):
+    # mesmas predicoes da validacao limpa, avaliadas em Python e pelo avaliador oficial
+    pasta = PASTA_RESULTADOS / modelo / f"seed{seed}"
+    m = metricas_csv(pasta / "predictions_validation.csv")
+    with open(pasta / "metricas_validation.json", encoding="utf-8") as f:
+        oficial = json.load(f)
+    f1_oficial = np.array([oficial["by_class"][c]["f1"] for c in CLASSES])
+    matriz_oficial = np.array([[oficial["confusion_matrix"][real][prev] for prev in CLASSES]
+                               for real in CLASSES])
+    print(f"F1-macro: Python {m['f1_macro']:.10f}, avaliador {oficial['f1_macro']:.10f}")
+    print(f"acuracia: Python {m['acuracia']:.10f}, avaliador {oficial['accuracy']:.10f}")
+    print(f"maior diferenca no F1 por classe: {np.abs(m['f1'] - f1_oficial).max():.2e}")
+    print(f"matrizes de confusao iguais: {np.array_equal(m['matriz'], matriz_oficial)}")
+    iguais = (abs(m["f1_macro"] - oficial["f1_macro"]) < 1e-9
+              and abs(m["acuracia"] - oficial["accuracy"]) < 1e-9
+              and np.abs(m["f1"] - f1_oficial).max() < 1e-9
+              and np.array_equal(m["matriz"], matriz_oficial))
+    if not iguais:
+        sys.exit("as metricas em Python nao batem com o avaliador oficial")
+    print("as metricas em Python batem com o avaliador oficial")
+
+
+def numero(valor, casas):
+    return f"{valor:.{casas}f}".replace(".", ",")
+
+
+def linha_tabela(celulas):
+    return "| " + " | ".join(celulas) + " |"
+
+
+def resumo(modelo):
+    # media das 3 seeds em cada condicao e media das 12 condicoes
+    pasta = PASTA_RESULTADOS / modelo
+    tabelas = []
+    limpos = []
+    for seed in SEEDS:
+        t = pd.read_csv(pasta / f"seed{seed}" / "metricas_val_estressada.csv")
+        t["seed"] = seed
+        tabelas.append(t)
+        limpos.append(metricas_csv(pasta / f"seed{seed}" / "predictions_validation.csv"))
+    todas = pd.concat(tabelas)
+    colunas_f1 = [f"f1_{c}" for c in CLASSES]
+    media = todas.groupby(["tipo", "nivel"], sort=False)[["f1_macro", "queda"] + colunas_f1].mean()
+    desvio = todas.groupby(["tipo", "nivel"], sort=False)["f1_macro"].std(ddof=1)
+    por_seed = todas.groupby("seed")[["f1_macro", "queda"]].mean()
+    f1_limpo = np.mean([m["f1_macro"] for m in limpos])
+    f1_classe_limpo = np.mean([m["f1"] for m in limpos], axis=0)
+
+    nomes = {"brightness_contrast": "Brilho e contraste", "jpeg": "JPEG",
+             "gaussian_blur": "Desfoque", "gaussian_noise": "Ruído"}
+    niveis = ["fraca", "media", "forte"]
+
+    texto = [
+        f"# {modelo}: validação estressada",
+        "",
+        "Arquivo gerado por src/avaliar.py. As 2.250 imagens da validação em 12 condições "
+        "(notas/decisoes.md, D2), listadas em data/derivados/val_estressada.csv. Os números são a "
+        f"média das seeds {', '.join(map(str, SEEDS[:-1]))} e {SEEDS[-1]}. A queda é o F1-macro "
+        "limpo da mesma seed menos o F1-macro na condição, em pontos (1 ponto vale 0,01).",
+        "",
+        f"F1-macro na validação limpa, média das 3 seeds: {numero(f1_limpo, 4)}.",
+        "",
+        "## Queda média por tipo e intensidade (pontos)",
+        "",
+        linha_tabela(["Defeito", "Fraca", "Média", "Forte", "Média das 3"]),
+        "|---|---|---|---|---|",
+    ]
+    for tipo in CONDICOES:
+        quedas = [media.loc[(tipo, n), "queda"] * 100 for n in niveis]
+        texto.append(linha_tabela([nomes[tipo]] + [numero(q, 2) for q in quedas]
+                                  + [numero(np.mean(quedas), 2)]))
+    texto.append(linha_tabela(["Média dos 4"] + [
+        numero(media.xs(n, level="nivel")["queda"].mean() * 100, 2) for n in niveis]
+        + [numero(media["queda"].mean() * 100, 2)]))
+
+    texto += [
+        "",
+        "## F1-macro por condição",
+        "",
+        "O desvio é o desvio padrão amostral entre as 3 seeds.",
+        "",
+        linha_tabela(["Defeito", "Intensidade", "Parâmetros", "F1-macro", "Desvio",
+                      "Queda (pontos)"]),
+        "|---|---|---|---|---|---|",
+    ]
+    for (tipo, nivel), linha in media.iterrows():
+        texto.append(linha_tabela([nomes[tipo], nivel, CONDICOES[tipo][nivel].replace(";", "; "),
+                                   numero(linha["f1_macro"], 4), numero(desvio[(tipo, nivel)], 4),
+                                   numero(linha["queda"] * 100, 2)]))
+    texto.append(linha_tabela(["Média das 12", "", "", numero(media["f1_macro"].mean(), 4),
+                               numero(por_seed["f1_macro"].std(ddof=1), 4),
+                               numero(media["queda"].mean() * 100, 2)]))
+
+    texto += [
+        "",
+        "Na última linha, o desvio é o desvio entre as seeds da média das 12 condições de cada seed.",
+        "",
+        "## Média das 12 condições em cada seed",
+        "",
+        linha_tabela(["Seed", "F1-macro limpo", "F1-macro estressado médio", "Queda (pontos)"]),
+        "|---|---|---|---|",
+    ]
+    for seed, m in zip(SEEDS, limpos):
+        texto.append(linha_tabela([str(seed), numero(m["f1_macro"], 4),
+                                   numero(por_seed.loc[seed, "f1_macro"], 4),
+                                   numero(por_seed.loc[seed, "queda"] * 100, 2)]))
+
+    texto += [
+        "",
+        "## F1 por classe, média das 3 seeds",
+        "",
+        linha_tabela(["Condição"] + CLASSES),
+        "|---" * (1 + len(CLASSES)) + "|",
+        linha_tabela(["Limpa"] + [numero(v, 4) for v in f1_classe_limpo]),
+    ]
+    for (tipo, nivel), linha in media.iterrows():
+        texto.append(linha_tabela([f"{nomes[tipo]}, {nivel}"]
+                                  + [numero(linha[c], 4) for c in colunas_f1]))
+    texto.append("")
+
+    (pasta / "resumo_val_estressada.md").write_text("\n".join(texto), encoding="utf-8",
+                                                     newline="\n")
+    print(f"resumo salvo em resultados/{modelo}/resumo_val_estressada.md")
+
+
+def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "conferir" and sys.argv[3].isdigit():
+        conferir(sys.argv[2], int(sys.argv[3]))
+    elif len(sys.argv) == 3 and sys.argv[1] == "resumo":
+        resumo(sys.argv[2])
+    else:
+        sys.exit("uso: python src/avaliar.py conferir <modelo> <seed> ou "
+                 "python src/avaliar.py resumo <modelo>")
+
+
+if __name__ == "__main__":
+    main()

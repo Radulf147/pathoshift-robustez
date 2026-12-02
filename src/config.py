@@ -7,9 +7,21 @@ PASTA_KIT = RAIZ / "data" / "PathoShift-CRC-kit"
 PASTA_MANIFESTOS = PASTA_KIT / "manifests"
 PASTA_MODELOS = RAIZ / "modelos"
 PASTA_RESULTADOS = RAIZ / "resultados"
+PASTA_DERIVADOS = RAIZ / "data" / "derivados"
 
 CLASSES = ["ADI", "BACK", "DEB", "LYM", "MUC", "MUS", "NORM", "STR", "TUM"]
 SEED = 42
+
+# validacao estressada: 4 defeitos em 3 intensidades (notas/decisoes.md, D2),
+# com os parametros no formato do manifesto
+CONDICOES = {
+    "brightness_contrast": {"fraca": "brightness=0.05;contrast=1.05",
+                            "media": "brightness=0.10;contrast=1.15",
+                            "forte": "brightness=0.20;contrast=1.30"},
+    "jpeg": {"fraca": "quality=70", "media": "quality=50", "forte": "quality=20"},
+    "gaussian_blur": {"fraca": "sigma=0.6", "media": "sigma=1.0", "forte": "sigma=1.8"},
+    "gaussian_noise": {"fraca": "stddev=5", "media": "stddev=10", "forte": "stddev=18"},
+}
 
 # receita da familia B (notas/arquitetura.md, secao 7)
 EPOCAS = 20

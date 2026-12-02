@@ -38,7 +38,7 @@ Toda imagem passa pela mesma função de entrada, preparar_imagem(img, defeito, 
 | 4. Representação | Família A: vetor de features e padronização (StandardScaler ajustado só com o treino). Família B: normalização do ImageNet e as camadas da CNN | Ajusta | Aplica | Aplica | Aplica |
 | 5. Classificador | Família A: o classificador clássico. Família B: a camada final da CNN | Treina | Prevê | Prevê | Prevê |
 | 6. Predição | Classe = maior probabilidade. Confidence = essa probabilidade | Não | Sim | Sim | Sim |
-| 7. CSV | image_id,predicted_label,confidence em UTF-8 sem BOM e sem índice | Não | predictions_validation.csv | Um arquivo por condição, só para uso interno | predictions_robustness.csv |
+| 7. CSV | image_id,predicted_label,confidence em UTF-8 sem BOM e sem índice | Não | predictions_validation.csv | predictions_val_estressada.csv, um por seed com as 12 condições, só para uso interno | predictions_robustness.csv |
 | 8. Avaliação | Avaliador oficial em Node ou métricas em Python | Não | Avaliador oficial | Python (sklearn), conferido com o avaliador | Avaliador oficial |
 
 O defeito vem antes do pré-processamento, porque simula o que acontece no laboratório ou no scanner. O pré-processamento faz parte do nosso sistema e recebe a imagem já degradada.
@@ -187,14 +187,16 @@ pathoshift-crc/
 |---|---|---|---|
 | config.py | Caminhos, lista de classes, seeds, intensidades da validação estressada, faixas da aumentação, receita da CNN e configuração de cada modelo | Nada | Constantes |
 | dados.py | Lê os manifestos e o labels.csv. Abre a imagem com o Pillow como RGB uint8 | Caminhos | Tabelas e arrays |
-| perturbacoes.py | Os 4 defeitos e aplicar_linha(img, perturbacao, parametros, seed) | Imagem uint8 e parâmetros | Imagem uint8 |
+| perturbacoes.py | Os 4 defeitos e aplicar(imagem, tipo, parametros, seed), com os parâmetros no formato do manifesto | Imagem uint8 e parâmetros | Imagem uint8 |
+| testar_perturbacoes.py | Testes simples das perturbações: determinismo, identidade e formato da saída | Algumas imagens da validação | Mensagens de ok |
+| figura_perturbacoes.py | Três imagens da validação com os quatro defeitos nos parâmetros da robustez | validation.csv | resultados/figuras/exemplos_perturbacoes.png |
 | preprocessamento.py | As técnicas A e B e preparar_imagem(img, defeito, preproc) | Imagem uint8 | Imagem uint8 |
 | features.py | Família A: extrair_features(img) e o cálculo em lote com cache | Imagem | Vetor de números |
 | cnn.py | Família B: Dataset do PyTorch, criação da CNN, laço de treino com precisão mista e predição | Imagens e configuração | Pesos e probabilidades |
 | gerar_val_estressada.py | Escreve a lista da validação estressada | validation.csv e config.py | data/derivados/val_estressada.csv |
 | treinar.py | Treina um modelo de qualquer família e mede o tempo de treino | Família, modelo e seed | Pesos em modelos/ e tempo |
 | prever.py | Prevê um conjunto e escreve o CSV no formato do contrato. Roda em CPU quando não há GPU | Modelo e manifesto | predictions_*.csv |
-| avaliar.py | Chama o avaliador oficial. Calcula métricas e bootstrap em Python na validação estressada | Predições | metricas_*.json e tabelas |
+| avaliar.py | Chama o avaliador oficial. Calcula métricas e bootstrap em Python na validação estressada e confere as métricas em Python contra o avaliador na validação limpa | Predições | metricas_*.json, metricas_val_estressada.csv e resumo_val_estressada.md |
 | checar_dados.py | Já existe. Confere manifestos, caminhos e uma amostra de imagens | Manifestos | resultados/checagem_dados.txt |
 | 01_analise_inicial.ipynb | Classes, exemplos, cor e foco | Dados | Figuras |
 | 02_resultados.ipynb | Lê os resultados e monta as tabelas e figuras do relatório. Os scripts fazem o trabalho pesado (a confirmar, EA16) | resultados/ | Figuras e tabelas |

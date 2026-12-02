@@ -13,6 +13,7 @@ from torchvision import models
 
 from config import CLASSES, DECAIMENTO, EPOCAS, LOTE, WORKERS
 from dados import abrir_imagem
+from preprocessamento import preparar_imagem
 
 # media e desvio do ImageNet, um valor por canal
 MEDIA = torch.tensor([0.485, 0.456, 0.406]).view(3, 1, 1)
@@ -41,16 +42,21 @@ def aumentar(x):
 
 class PatchDataset(Dataset):
     # rotulos vem de ler_rotulos (labels.csv). Na predicao nao precisa deles
-    def __init__(self, caminhos, rotulos=None, treino=False):
+    # defeitos, quando vem, tem um (tipo, parametros, seed) por imagem
+    def __init__(self, caminhos, rotulos=None, treino=False, defeitos=None):
         self.caminhos = list(caminhos)
         self.rotulos = rotulos
         self.treino = treino
+        self.defeitos = defeitos
 
     def __len__(self):
         return len(self.caminhos)
 
     def __getitem__(self, i):
-        x = torch.from_numpy(abrir_imagem(self.caminhos[i])).permute(2, 0, 1)
+        defeito = None if self.defeitos is None else self.defeitos[i]
+        # o defeito entra na imagem uint8, antes da normalizacao do ImageNet
+        imagem = preparar_imagem(abrir_imagem(self.caminhos[i]), defeito)
+        x = torch.from_numpy(imagem).permute(2, 0, 1)
         if self.treino:
             x = aumentar(x)
         x = (x.float() / 255 - MEDIA) / DESVIO

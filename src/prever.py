@@ -1,5 +1,8 @@
-# Preve o validation.csv com um modelo da familia B e confere o CSV no avaliador oficial.
-# Uso: python src/prever.py <modelo> <seed>, por exemplo python src/prever.py B-M1 42
+# Preve com um modelo da familia B a validacao limpa ou a estressada.
+# Uso: python src/prever.py <modelo> <seed> [estressada], por exemplo python src/prever.py B-M1 42
+#   sem o terceiro argumento: preve o validation.csv e confere o CSV no avaliador oficial
+#   com estressada: preve as 27.000 linhas de data/derivados/val_estressada.csv e calcula as
+#   metricas em Python, uma linha por condicao. Precisa da validacao limpa ja prevista
 # Usa a GPU se houver. Os CSVs de entrega saem depois, em CPU com 4 threads.
 
 import sys
@@ -7,49 +10,83 @@ import sys
 import pandas as pd
 import torch
 
-from avaliar import rodar_avaliador
+from avaliar import metricas_csv, rodar_avaliador, tabela_estressada
 from cnn import PatchDataset, carregar_modelo, criar_loader, escolher_device, prever
-from config import (ARQUITETURA, CLASSES, LOTE, MODELOS_B, PASTA_MODELOS, PASTA_RESULTADOS,
-                    SEED)
+from config import (ARQUITETURA, CLASSES, LOTE, MODELOS_B, PASTA_DERIVADOS, PASTA_MODELOS,
+                    PASTA_RESULTADOS, SEED, WORKERS)
 from dados import ler_manifesto
 
 
-def salvar_csv(ids, probs, arquivo):
+def salvar_csv(tabela, probs, arquivo):
     # to_csv com utf-8 nao grava BOM, que o avaliador recusa
-    tabela = pd.DataFrame({
-        "image_id": ids,
-        "predicted_label": [CLASSES[k] for k in probs.argmax(axis=1)],
-        "confidence": probs.max(axis=1),
-    })
+    tabela = tabela.copy()
+    tabela["predicted_label"] = [CLASSES[k] for k in probs.argmax(axis=1)]
+    tabela["confidence"] = probs.max(axis=1)
     tabela.to_csv(arquivo, index=False, encoding="utf-8")
+    return tabela
+
+
+def prever_validacao(rede, device, pasta):
+    validacao = ler_manifesto("validation.csv")
+    lotes = criar_loader(PatchDataset(validacao["image_path"]), LOTE, device, SEED)
+    probs = prever(rede, lotes, device)
+    arquivo = pasta / "predictions_validation.csv"
+    salvar_csv(validacao[["image_id"]], probs, arquivo)
+    m = rodar_avaliador("validation.csv", arquivo, pasta / "metricas_validation.json")
+    print(f"CSV aceito pelo avaliador, F1-macro {m['f1_macro']:.4f}")
+    print("F1 por classe:", ", ".join(f"{c} {m['by_class'][c]['f1']:.4f}" for c in CLASSES))
+
+
+def prever_estressada(rede, device, pasta):
+    # a queda e medida contra a validacao limpa da mesma seed
+    f1_limpo = metricas_csv(pasta / "predictions_validation.csv")["f1_macro"]
+    lista = pd.read_csv(PASTA_DERIVADOS / "val_estressada.csv")
+    validacao = ler_manifesto("validation.csv")
+    caminho_de = dict(zip(validacao["image_id"], validacao["image_path"]))
+    caminhos = [caminho_de[i] for i in lista["source_image_id"]]
+    defeitos = list(zip(lista["tipo"], lista["parametros"], lista["seed"]))
+    # os defeitos dependem so da linha, entao os workers nao mudam o resultado
+    lotes = criar_loader(PatchDataset(caminhos, defeitos=defeitos), LOTE, device, SEED,
+                         workers=WORKERS)
+    probs = prever(rede, lotes, device)
+    predicoes = salvar_csv(lista[["source_image_id", "tipo", "nivel"]], probs,
+                           pasta / "predictions_val_estressada.csv")
+    tabela = tabela_estressada(predicoes, f1_limpo)
+    tabela.to_csv(pasta / "metricas_val_estressada.csv", index=False, encoding="utf-8")
+    print(f"F1-macro limpo {f1_limpo:.4f}")
+    for _, linha in tabela.iterrows():
+        print(f"{linha['tipo']:20s} {linha['nivel']:6s} F1-macro {linha['f1_macro']:.4f}, "
+              f"queda {linha['queda'] * 100:.2f} pontos")
+    print(f"media das 12 condicoes: F1-macro {tabela['f1_macro'].mean():.4f}, "
+          f"queda {tabela['queda'].mean() * 100:.2f} pontos")
 
 
 def main():
-    if len(sys.argv) != 3 or sys.argv[1] not in MODELOS_B or not sys.argv[2].isdigit():
-        sys.exit(f"uso: python src/prever.py <modelo> <seed>, com o modelo entre {list(MODELOS_B)}")
-    modelo, seed = sys.argv[1], int(sys.argv[2])
+    argumentos = sys.argv[1:]
+    estressada = argumentos[2:] == ["estressada"]
+    if (len(argumentos) not in (2, 3) or (len(argumentos) == 3 and not estressada)
+            or argumentos[0] not in MODELOS_B or not argumentos[1].isdigit()):
+        sys.exit(f"uso: python src/prever.py <modelo> <seed> [estressada], "
+                 f"com o modelo entre {list(MODELOS_B)}")
+    modelo, seed = argumentos[0], int(argumentos[1])
     # o pre-processamento do M2 tambem vale na predicao e entra aqui quando existir
     if MODELOS_B[modelo]["preproc"] is not None:
         sys.exit(f"{modelo} ainda nao esta implementado")
     pasta = PASTA_RESULTADOS / modelo / f"seed{seed}"
-    arquivo = pasta / "predictions_validation.csv"
-    if arquivo.exists():
-        sys.exit(f"{arquivo.name} ja existe em {pasta.name}. Guarde o antigo com outro nome")
+    nome = "predictions_val_estressada.csv" if estressada else "predictions_validation.csv"
+    if (pasta / nome).exists():
+        sys.exit(f"{nome} ja existe em {pasta.name}. Guarde o antigo com outro nome")
 
     device = escolher_device()
     if device.type == "cpu":
         torch.set_num_threads(4)
     rede = carregar_modelo(ARQUITETURA, PASTA_MODELOS / f"{modelo}_seed{seed}.pt", device)
-    validacao = ler_manifesto("validation.csv")
-    lotes = criar_loader(PatchDataset(validacao["image_path"]), LOTE, device, SEED)
-    probs = prever(rede, lotes, device)
-
     pasta.mkdir(parents=True, exist_ok=True)
-    salvar_csv(validacao["image_id"], probs, arquivo)
-    metricas = rodar_avaliador("validation.csv", arquivo, pasta / "metricas_validation.json")
-    print(f"{modelo}, seed {seed}, no {device.type}: CSV aceito pelo avaliador, "
-          f"F1-macro {metricas['f1_macro']:.4f}")
-    print("F1 por classe:", ", ".join(f"{c} {metricas['by_class'][c]['f1']:.4f}" for c in CLASSES))
+    print(f"{modelo}, seed {seed}, no {device.type}")
+    if estressada:
+        prever_estressada(rede, device, pasta)
+    else:
+        prever_validacao(rede, device, pasta)
 
 
 if __name__ == "__main__":
