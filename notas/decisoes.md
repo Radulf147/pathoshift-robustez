@@ -69,7 +69,7 @@ Nenhuma decisão usa o robustness.csv.
 |---|---|---|---|---|---|
 | EfficientNet-B0 | 1e-4 | 0,9898 | +0,09 | 42 s | 54 s |
 | EfficientNet-B0 | 3e-4 | 0,9898 | +0,09 | 42 s | 54 s |
-| ResNet-50 | 1e-4 | 0,9902 | −0,01 | 70 s | 175 s |
+| ResNet-50 | 1e-4 | 0,9902 | 0,00 | 70 s | 175 s |
 | ResNet-50 | 3e-4 | 0,9916 | +0,09 | 70 s | 175 s |
 | ConvNeXt-Tiny | 1e-4 | 0,9893 | 0 | 77 s | 165 s |
 | ConvNeXt-Tiny | 3e-4 | 0,9911 | −0,13 | 77 s | 165 s |
