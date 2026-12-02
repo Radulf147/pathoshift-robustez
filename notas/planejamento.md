@@ -42,6 +42,8 @@ Usamos PyTorch em vez de Keras porque, desde a versão 2.11, o TensorFlow não u
 
 A receita de treino da família B está na arquitetura, seção 7 (decidida, EA4).
 
+Cada decisão tomada, com as opções, o critério, a evidência e o motivo, fica registrada em notas/decisoes.md. Toda decisão nova entra lá no mesmo dia.
+
 ## 3. Etapas
 
 A prioridade diz o que é obrigatório. As etapas de prioridade 2 e 3 precisam terminar antes do congelamento (etapa 1.8). O que não estiver pronto até lá fica de fora do trabalho.
@@ -429,7 +431,7 @@ EA3. Técnicas A e B. Decididas na etapa 1.6, depois do diagnóstico.
 
 EA4. Receita de treino da família B. Decidido.
 
-- Decidido: a receita da arquitetura, seção 7. A arquitetura, a taxa de aprendizado (1e-4 ou 3e-4) e a confirmação das 20 épocas saem do B-M1 com a seed 42, na validação limpa, em seis treinos. Se a melhor combinação ficar a menos de 0,5 ponto da melhor com a EfficientNet-B0, fica a EfficientNet-B0. Depois a receita fica congelada para todas as variantes e seeds. A validação estressada não entra nessa escolha. Lote 64 confirmado na etapa 0.5 para as três redes.
+- Decidido: a receita da arquitetura, seção 7. A arquitetura, a taxa de aprendizado (1e-4 ou 3e-4) e a confirmação das 20 épocas saem do B-M1 com a seed 42, na validação limpa, em seis treinos. Se a melhor combinação ficar a menos de 0,5 ponto da melhor com a EfficientNet-B0, fica a EfficientNet-B0. Depois a receita fica congelada para todas as variantes e seeds. A validação estressada não entra nessa escolha. Lote 64 confirmado na etapa 0.5 para as três redes. Resultado da etapa 1.3: EfficientNet-B0 com 20 épocas, pela regra de desempate (decisoes.md, D7). Taxa 1e-4 (D8).
 
 EA5. Detalhes da regra de escolha: exigir que o final supere o A-M1 e desempatar pela simplicidade. Antes da etapa 1.8.
 

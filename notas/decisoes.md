@@ -1,0 +1,94 @@
+# Registro de decisões
+
+Cada decisão do trabalho fica aqui, com as opções que comparamos, o critério, a evidência e o motivo. O critério de cada decisão foi fixado antes de vermos o resultado que ela usa, e a data mostra isso. Os detalhes de cada etapa estão em planejamento.md e arquitetura.md.
+
+Nenhuma decisão usa o robustness.csv.
+
+## D1. Classificador da família A
+
+- Data: 30/11/2026.
+- Decisão: regressão logística multinomial sobre as cerca de 64 features dos slides. Só a força da regularização C é escolhida na validação limpa, entre 0,1, 1 e 10.
+- Opções consideradas: regressão logística, SVM com kernel RBF e boosting (HistGradientBoosting ou XGBoost).
+- Motivo: o enunciado pede um classificador simples como baseline. A regressão logística é a mais fácil de explicar, é rápida e já devolve probabilidades. O SVM precisa de uma calibração interna para dar probabilidades, e o boosting decide por limiares, o que pode deixar a previsão instável sob defeito.
+- Consequência: por ser linear, ela deve ficar bem abaixo da CNN nas imagens limpas. Isso é esperado para um baseline e não permite dizer que a CNN venceu um baseline forte.
+
+## D2. Intensidades da validação estressada
+
+- Data: 30/11/2026.
+- Decisão: 4 tipos de defeito em 3 intensidades, 12 condições, todas na direção da robustez e cercando os valores do professor sem repeti-los.
+
+| Defeito | Fraca | Média | Forte | Robustez oficial |
+|---|---|---|---|---|
+| Brilho e contraste | b 0,05; c 1,05 | b 0,10; c 1,15 | b 0,20; c 1,30 | b 0,15; c 1,20 |
+| JPEG | q 70 | q 50 | q 20 | q 35 |
+| Desfoque (σ) | 0,6 | 1,0 | 1,8 | 1,2 |
+| Ruído (desvio) | 5 | 10 | 18 | 12 |
+
+- Opções consideradas: acrescentar a direção oposta no brilho e contraste (15 condições) e usar os valores exatos da robustez.
+- Motivo: os valores exatos fariam a escolha na validação estressada equivaler a escolher na robustez. A direção oposta ficou de fora porque a robustez só aplica a direção mais clara.
+
+## D3. Receita de treino da família B e como escolhê-la
+
+- Data: 30/11/2026, antes de qualquer treino.
+- Decisão: pesos do ImageNet, normalização do ImageNet, flips e giros de 90 graus em todos os modelos, AdamW com decaimento 1e-4, taxa em cosseno, 20 épocas, lote 64, precisão mista, modelo da última época e seeds 42, 43 e 44. A arquitetura e a taxa de aprendizado saem de seis treinos do B-M1 (três redes, taxas 1e-4 e 3e-4, seed 42), pelo F1-macro na validação limpa na última época.
+- Regras fixadas antes dos treinos:
+  1. Ficam só as redes que preveem a validação inteira em até 5 minutos em CPU com 4 threads.
+  2. Fica a combinação de maior F1-macro na época 20.
+  3. Se o F1 da escolhida subir mais de 0,5 ponto entre as épocas 17 e 20, todos os treinos passam a 30 épocas.
+- Motivo: um só número de épocas e uma só taxa para todos os modelos deixa a comparação entre M1 e M5 justa. Escolher a melhor época de cada modelo pela validação daria uma vantagem diferente a cada um. A validação estressada não entra, para a receita não ser escolhida pensando nos defeitos.
+- Consequência: a receita foi ajustada no M1, que só vê imagens limpas. Isso pode favorecer o M1 nas comparações, e o F1 do M1 na validação limpa sai um pouco otimista. Está nas limitações.
+
+## D4. Lote 64
+
+- Data: 01/12/2026.
+- Decisão: lote 64 em todas as redes.
+- Evidência (teste de ambiente, sem resultado de modelo): pico de memória reservada na GPU de 3,1 GiB na EfficientNet-B0, 3,4 GiB na ResNet-50 e 4,3 GiB na ConvNeXt-Tiny. A RTX 3050 dá erro a partir de 5,25 GiB, com o sysmem fallback desligado.
+- Regra que não precisou ser usada: se alguma rede não coubesse com 64, todas passariam a 32.
+
+## D5. Desempate a favor da EfficientNet-B0
+
+- Data: 01/12/2026, antes dos seis treinos.
+- Decisão: se a melhor combinação ficar a menos de 0,5 ponto da melhor combinação com a EfficientNet-B0, fica a EfficientNet-B0.
+- Motivo: depois da escolha restam cerca de 23 treinos. Com a EfficientNet-B0 eles levam cerca de 8 horas. Com a ResNet-50 ou a ConvNeXt-Tiny, de 15 a 25 horas, o que aperta a entrega de 07/12. Uma diferença menor que 0,5 ponto não justifica o triplo do tempo. É a mesma ideia do desempate pela simplicidade da regra de escolha final.
+
+## D6. Leitura das imagens no treino
+
+- Data: 01/12/2026, antes dos seis treinos.
+- Decisão: 2 workers abertos durante todo o treino e nenhum na validação.
+- Evidência: com 4 workers reabertos a cada época, a GPU ficou em 53% na EfficientNet-B0, porque no Windows abrir os workers leva cerca de 15 s antes do treino e de novo antes da validação, em toda época. Com o ajuste, a época caiu de 77 s para 41 s e a GPU subiu para 91 a 95%, sobrando pelo menos 4,9 GiB de RAM. A leitura dos .tif não era o gargalo.
+- Motivo: o número de workers muda os aumentos sorteados, então foi fixado antes do primeiro treino e vale para todos.
+
+## D7. Arquitetura da família B: EfficientNet-B0
+
+- Data: 01/12/2026.
+- Decisão: EfficientNet-B0.
+- Opções consideradas: EfficientNet-B0, ResNet-50 e ConvNeXt-Tiny.
+- Evidência (B-M1, seed 42, 20 épocas, validação limpa):
+
+| Rede | Taxa | F1-macro na época 20 | Ganho entre as épocas 17 e 20 (pontos) | Época na GPU | Previsão da validação em CPU, mediana de 3 |
+|---|---|---|---|---|---|
+| EfficientNet-B0 | 1e-4 | 0,9898 | +0,09 | 42 s | 54 s |
+| EfficientNet-B0 | 3e-4 | 0,9898 | +0,09 | 42 s | 54 s |
+| ResNet-50 | 1e-4 | 0,9902 | −0,01 | 70 s | 175 s |
+| ResNet-50 | 3e-4 | 0,9916 | +0,09 | 70 s | 175 s |
+| ConvNeXt-Tiny | 1e-4 | 0,9893 | 0 | 77 s | 165 s |
+| ConvNeXt-Tiny | 3e-4 | 0,9911 | −0,13 | 77 s | 165 s |
+
+- Como a regra foi aplicada:
+  1. Tempo em CPU: as três ficaram abaixo de 5 minutos, nenhuma foi eliminada.
+  2. Maior F1-macro: ResNet-50 com taxa 3e-4, 0,9916.
+  3. Desempate (D5): a melhor EfficientNet-B0 tem 0,9898, 0,18 ponto abaixo, dentro da margem de 0,5. Fica a EfficientNet-B0.
+  4. Convergência: a EfficientNet-B0 ganhou 0,09 ponto entre as épocas 17 e 20, abaixo de 0,5. As 20 épocas continuam.
+- Por que não a ResNet-50: a vantagem de 0,18 ponto equivale a cerca de 4 imagens das 2.250 e é menor que a oscilação de uma época para outra na mesma curva. Em troca, ela treina 1,7 vez mais devagar na GPU e prevê 3 vezes mais devagar em CPU.
+- Por que não a ConvNeXt-Tiny: ficou abaixo da ResNet-50 e da EfficientNet-B0 na taxa 1e-4 e acima da EfficientNet-B0 por só 0,13 ponto na taxa 3e-4. Com 3e-4 ela ficou instável no começo, caindo para 0,958 na época 5. É a mais lenta das três na GPU e a que tem menos folga de memória.
+- Observações:
+  - As seis combinações ficaram entre 0,9893 e 0,9916. Na validação limpa, a escolha da rede quase não muda o resultado. As diferenças que importam devem aparecer sob defeito.
+  - A previsão em CPU ficou mais lenta que no teste de ambiente (ResNet-50 175 s contra 106 s, ConvNeXt-Tiny 165 s contra 87 s), provavelmente pelo notebook quente depois de 2 horas de treino. Mesmo assim as três passaram.
+
+## D8. Taxa de aprendizado da família B: 1e-4
+
+- Data: 01/12/2026.
+- Decisão: 1e-4, confirmada antes do treino das seeds 43 e 44.
+- Por que a regra não decidiu: as duas taxas da EfficientNet-B0 terminaram com o mesmo F1-macro, 0,9898.
+- Opções consideradas: 1e-4, a taxa mais conservadora, e 3e-4, que tem média 0,13 ponto maior nas últimas 5 épocas.
+- Motivo: 0,13 ponto é ruído, do tamanho da oscilação entre épocas. A taxa menor mexe menos nos filtros aprendidos no ImageNet, e um ajuste fino mais agressivo tende a piorar o desempenho em imagens diferentes das do treino, que é o tema do trabalho. A decisão não usa nenhum dado com defeito.
