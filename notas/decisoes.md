@@ -176,3 +176,9 @@ Nenhuma decisão usa o robustness.csv.
 
 - Data: 04/12/2026, antes de qualquer uso do robustness.csv.
 - Decisão: todos os modelos prontos no congelamento, uma vez cada, só para relatar: A-M1, A-M2a, A-M2b, A-M2ab, A-M3, A-M4, A-M5 (seed 42) e B-M1, B-M2a, B-M2b, B-M2ab, B-M3, B-M4, B-M5 (seeds 42, 43 e 44). Nenhum resultado da robustez muda modelo, parâmetro ou escolha.
+
+## D17. Visualizações para apresentação
+
+- Data: 04/12/2026. Feitas depois do congelamento, só para ilustrar. Não mudam modelos, escolhas nem resultados.
+- O treino de demonstração do item 5 usa a receita e a seed do B-M1 seed 42, salva os pesos de cada época numa pasta separada (modelos/demo/, fora do git) e não entra nos resultados.
+- Novas dependências (umap-learn, plotly, pytorch-grad-cam ou ganchos manuais) vão num requirements-extras.txt separado, para não pesar a instalação mínima.
