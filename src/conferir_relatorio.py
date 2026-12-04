@@ -16,6 +16,8 @@
 # Contexto (--contexto):
 #   - Tabelas I e II: cada celula e comparada com a mesma coluna da mesma linha (modelo, ou
 #     comparacao e validacao) em robustez_oficial.md, comparacao_*.md e bootstrap_*.md
+#   - Tabela III: o F1 de cada classe e o F1-macro sao comparados com os json dos entregaveis
+#     (resultados/final/metricas_validation.json e metricas_robustness.json), com 4 casas
 #   - texto corrido: cada decimal tem que aparecer numa linha da fonte que cite os mesmos
 #     modelos da frase (o modelo e a seed tambem saem da pasta do arquivo, como
 #     resultados/B-M3/seed42/). Quando a linha da fonte tem so parte dos modelos, ou a frase nao
@@ -227,10 +229,23 @@ def celulas_do_tex(linha):
     return [c.replace("\\", "").strip() for c in limpar_linha(linha).split("&")]
 
 
+def quatro_casas(x):
+    # 0.98608 vira "0,9861", como no relatorio
+    return f"{x:.4f}".replace(".", ",")
+
+
 def conferir_tabelas(linhas_tex):
-    # Tabela I (6 colunas) contra robustez_oficial.md e comparacao_*.md, e Tabela II (5 colunas,
-    # L ou E na segunda) contra bootstrap_*.md. Devolve (celulas conferidas, diferencas)
+    # Tabela I (6 colunas) contra robustez_oficial.md e comparacao_*.md, Tabela II (5 colunas,
+    # L ou E na segunda) contra bootstrap_*.md e Tabela III (3 colunas, classe na primeira)
+    # contra os json dos entregaveis. Devolve (celulas conferidas, diferencas)
     pasta = RAIZ / "resultados"
+    entregaveis = [json.loads((pasta / "final" / f"metricas_{m}.json").read_text(encoding="utf-8"))
+                   for m in ("validation", "robustness")]
+    por_classe = {}
+    for metricas in entregaveis:
+        for classe, medidas in metricas["by_class"].items():
+            por_classe.setdefault(classe, []).append(quatro_casas(medidas["f1"]))
+        por_classe.setdefault("F1-macro", []).append(quatro_casas(metricas["f1_macro"]))
     robustez = {l["Modelo"]: l for l in tabela_md(pasta / "robustez_oficial.md")}
     estressado = {}
     for arquivo in sorted(pasta.glob("comparacao_*.md")):
@@ -264,6 +279,8 @@ def conferir_tabelas(linhas_tex):
                 diferencas.append((n, c[0], "comparação que não está nos bootstrap_*.md"))
                 continue
             esperado = [fonte["Diferença (seed 42)"], fonte["Intervalo de 95%"], fonte["Consistente"]]
+        elif len(c) == 3 and c[0] in por_classe:
+            esperado = por_classe[c[0]]
         else:
             continue
         for tex, fonte in zip(c[-len(esperado):], esperado):
