@@ -1,0 +1,3 @@
+modelo,seed,manifesto,imagens,segundos,threads,f1_macro,mudam_de_classe_contra_gpu,maior_diferenca_confianca
+B-M3,42,validation.csv,2250,61.799035999996704,4,0.9889245129693305,0,0.003383097588043227
+B-M3,42,robustness.csv,2250,64.81052179999824,4,0.9836617070178568,0,0.0044949104388427585
