@@ -141,6 +141,7 @@ Nenhuma decisão usa o robustness.csv.
 - Família B: novo sorteio a cada época, controlado pela seed. Família A: um sorteio só, com seed 42, porque as features são calculadas uma vez.
 - Ordem: defeito sorteado, depois o pré-processamento do modelo, depois a normalização, na mesma função preparar_imagem.
 - Limitação: as faixas cobrem as intensidades da validação estressada, que fica otimista para M3 e M4. A robustez oficial é a checagem independente.
+- Correção (04/12/2026): a robustez oficial é independente da escolha dos modelos, mas não da aumentação, porque os parâmetros dela (b 0,15, c 1,20, q 35, sigma 1,2 e desvio do ruído 12) também estão dentro destas faixas. A queda pequena do M3 na robustez mostra robustez aos tipos e intensidades de defeito vistos no treino, e não a defeitos novos.
 
 ## D13. Variante do M2 usada no M4
 
@@ -171,6 +172,7 @@ Nenhuma decisão usa o robustness.csv.
 - Consequência: o modelo final não usa o pré-processamento do D10. As técnicas continuam como resultado da comparação controlada.
 - Limitação: a escolha usou a validação estressada, cujas intensidades estão dentro das faixas da aumentação (D12), o que favorece M3, M4 e M5. A robustez oficial é a checagem independente.
 - CSVs de entrega: B-M3 seed 42, gerados em CPU.
+- Correção (04/12/2026): a robustez oficial é independente da escolha dos modelos, mas não da aumentação, porque os parâmetros dela estão dentro das faixas do D12. A queda pequena do M3 na robustez mostra robustez aos tipos e intensidades de defeito vistos no treino, e não a defeitos novos.
 
 ## D16. Modelos rodados na robustez oficial
 
