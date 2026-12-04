@@ -72,7 +72,7 @@ def gradcam(rede, x, classe):
     return mapa.cpu().numpy(), probs.cpu().numpy()
 
 
-def embaralhar_pesos(rede, caminhos_calibracao, device, preproc=None, seed=SEED):
+def embaralhar_pesos(rede, caminhos_calibracao, device, preproc=None, seed=SEED, recalibrar=True):
     # teste de sanidade do Grad-CAM: uma copia da rede com os valores de cada tensor de pesos
     # trocados de lugar ao acaso. Cada camada guarda os mesmos valores, mas a rede perde o
     # que aprendeu.
@@ -82,6 +82,9 @@ def embaralhar_pesos(rede, caminhos_calibracao, device, preproc=None, seed=SEED)
         for parametro in copia.parameters():
             ordem = torch.randperm(parametro.numel(), generator=gerador).to(parametro.device)
             parametro.copy_(parametro.flatten()[ordem].view_as(parametro))
+    if not recalibrar:
+        # so para mostrar no notebook o que acontece sem o recalculo
+        return copia
 
     # As medias e variancias guardadas no BatchNorm so valem para os pesos aprendidos. Com os
     # pesos embaralhados, as ativacoes crescem camada a camada ate perto de 1e13 e o mapa some.
