@@ -127,3 +127,23 @@ Nenhuma decisão usa o robustness.csv.
 - Resultados (etapa 1.7, 04/12/2026; números em resultados/comparacao_M2_A.md e resultados/comparacao_M2_B.md, família B com a média das 3 seeds):
   - H4 do planejamento (hipótese 5 acima): não se confirma nem se refuta, porque depende da medida. Em pontos, o pré-processamento ajuda mais a família A: a queda média diminuiu 16,38 pontos no A-M2ab e 7,47 no B-M2ab, e 11,24 no A-M2a e 7,43 no B-M2a. Em proporção da queda do M1, ajuda mais a B: 55% no A-M2ab e 62% no B-M2ab, e 38% no A-M2a e 61% no B-M2a. A medida não foi fixada antes. As duas vão para o relatório.
   - No M2b, as duas medidas favorecem a família B: a queda diminuiu 4,45 pontos (15%) no A-M2b e 5,03 (42%) no B-M2b.
+
+## D11. Regra de escolha do modelo final (EA5)
+
+- Data: 04/12/2026, antes de rodar o M3 e o M4.
+- Decisão: a regra do planejamento, seção 4, como está: elegíveis os modelos com F1 limpo no máximo 1 ponto abaixo do A-M1 (média das seeds na família B); vence o maior F1 estressado médio, desde que supere o A-M1; empate (intervalo de 95% contém zero) fica o mais simples, e entre famílias o clássico; se nenhum supera o A-M1, o final é o A-M1.
+- Consequência já conhecida: A-M2b e A-M2ab perdem mais de 1 ponto no limpo de forma consistente e não são elegíveis.
+
+## D12. Configuração da aumentação (EA7)
+
+- Data: 04/12/2026, antes de rodar o M3 e o M4.
+- Decisão: cada imagem de treino recebe um defeito com chance de 50%. O tipo é sorteado com a mesma chance entre os quatro, e a intensidade é sorteada de forma uniforme nas faixas: b de -0,20 a 0,20 e c de 0,80 a 1,40; q de 15 a 90, inteiro; sigma de 0,3 a 2,0; desvio do ruído de 2 a 20.
+- Família B: novo sorteio a cada época, controlado pela seed. Família A: um sorteio só, com seed 42, porque as features são calculadas uma vez.
+- Ordem: defeito sorteado, depois o pré-processamento do modelo, depois a normalização, na mesma função preparar_imagem.
+- Limitação: as faixas cobrem as intensidades da validação estressada, que fica otimista para M3 e M4. A robustez oficial é a checagem independente.
+
+## D13. Variante do M2 usada no M4
+
+- Data: 04/12/2026, antes de rodar o M3 e o M4.
+- Família A: A-M2ab, que é melhor que o A-M2a de forma consistente (+3,49 pontos, [+2,70; +4,32]).
+- Família B: B-M2a, porque o B-M2ab empata com ele (-0,21, [-0,49; +0,07], seeds em direções diferentes), e no empate fica o mais simples.
