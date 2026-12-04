@@ -1,7 +1,7 @@
 # Familia A: 64 features por imagem (notas/arquitetura.md, secao 6), o calculo em lote com
 # cache e o classificador.
-# Uso: python src/features.py [modelo], por exemplo python src/features.py A-M2a (sem o
-# modelo, A-M1)
+# Uso: python src/features.py [modelo] [robustez], por exemplo python src/features.py A-M2a
+# (sem o modelo, A-M1)
 #   calcula as features do treino, da validacao limpa e das 27.000 linhas da validacao
 #   estressada, com o pre-processamento do modelo, grava em cache/features/ e mede o tempo.
 #   Sempre calcula tudo de novo.
@@ -10,6 +10,9 @@
 #   aumentacao e vem do cache do modelo com o mesmo pre-processamento (A-M1 ou A-M2ab).
 #   No M5 (D14), calcula so as 9.000 copias com defeito, de outro sorteio unico com seed 42,
 #   e junta com as 9.000 limpas do cache do A-M2ab: 18.000 linhas.
+#   Com robustez, so depois do congelamento (notas/decisoes.md, D16): calcula so as 2.250
+#   linhas do robustness.csv, com o pre-processamento do modelo. O M3, o M4 e o M5 usam o
+#   cache do modelo sem aumentacao com o mesmo pre-processamento.
 # Os outros scripts so leem o cache. Nenhuma imagem e gravada em disco.
 
 import sys
@@ -25,7 +28,7 @@ from threadpoolctl import threadpool_limits
 
 from config import (CHANCE_DEFEITO, MAX_ITER, MODELOS_A, PASTA_DERIVADOS, PASTA_RESULTADOS,
                     RAIZ, SEED)
-from dados import abrir_imagem, ler_manifesto
+from dados import abrir_imagem, ler_manifesto, ler_robustez
 from preprocessamento import preparar_imagem, sortear_defeito
 
 PASTA_CACHE = RAIZ / "cache" / "features"
@@ -111,6 +114,7 @@ def calcular_aumentado(caminhos, defeitos, preproc=None):
 
 
 def calcular_estressado(lista, preproc=None):
+    # lista: a validacao estressada ou a robustez, com source_image_id, tipo, parametros e seed
     # o defeito entra antes, no preparar_imagem. As 2.250 imagens ficam na memoria
     # (cerca de 340 MB), para nao ler cada arquivo 12 vezes
     validacao = ler_manifesto("validation.csv")
@@ -136,8 +140,8 @@ def arquivo_cache(conjunto, preproc, aumentacao=None):
 
 
 def carregar_features(conjunto, preproc=None, aumentacao=None):
-    # conjunto: treino, validacao ou val_estressada. As linhas seguem a ordem do manifesto
-    # ou da lista da validacao estressada. A aumentacao so existe no treino
+    # conjunto: treino, validacao, val_estressada ou robustez. As linhas seguem a ordem do
+    # manifesto ou da lista da validacao estressada. A aumentacao so existe no treino
     # no M5, o treino tem as 9.000 limpas e depois as 9.000 copias, na ordem do train.csv
     arquivo = arquivo_cache(conjunto, preproc, aumentacao if conjunto == "treino" else None)
     if not arquivo.exists():
@@ -176,9 +180,11 @@ def probabilidades(classificador, X):
 
 
 def main():
-    modelo = sys.argv[1] if len(sys.argv) > 1 else "A-M1"
-    if len(sys.argv) > 2 or modelo not in MODELOS_A:
-        sys.exit(f"uso: python src/features.py [modelo], com o modelo entre {list(MODELOS_A)}")
+    argumentos = sys.argv[1:]
+    modelo = argumentos[0] if argumentos else "A-M1"
+    robustez = argumentos[1:] == ["robustez"]
+    if len(argumentos) > 2 or (len(argumentos) == 2 and not robustez) or modelo not in MODELOS_A:
+        sys.exit(f"uso: python src/features.py [modelo] [robustez], com o modelo entre {list(MODELOS_A)}")
     preproc = MODELOS_A[modelo]["preproc"]
     aumentacao = MODELOS_A[modelo]["aumentacao"]
     PASTA_CACHE.mkdir(parents=True, exist_ok=True)
@@ -187,7 +193,9 @@ def main():
     print(f"== {modelo}, pre-processamento {preproc}, aumentacao {aumentacao}", flush=True)
 
     nomes = ["treino", "validacao", "val_estressada"]
-    if aumentacao:
+    if robustez:
+        nomes = ["robustez"]
+    elif aumentacao:
         # a validacao limpa e a estressada sao as do modelo sem aumentacao com o mesmo
         # pre-processamento, que ja tem que estar no cache. No M5, o treino limpo tambem
         precisa = ["validacao", "val_estressada"]
@@ -223,6 +231,9 @@ def main():
             X = calcular_limpo(ler_manifesto("train.csv")["image_path"], preproc)
         elif nome == "validacao":
             X = calcular_limpo(ler_manifesto("validation.csv")["image_path"], preproc)
+        elif nome == "robustez":
+            # um defeito por imagem, com o tipo, os parametros e a seed da linha do manifesto
+            X = calcular_estressado(ler_robustez(), preproc)
         else:
             X = calcular_estressado(pd.read_csv(PASTA_DERIVADOS / "val_estressada.csv"), preproc)
         segundos = time.perf_counter() - inicio
@@ -232,7 +243,9 @@ def main():
         print(f"{nome}: {X.shape[0]} imagens x {X.shape[1]} features em {segundos:.1f} s", flush=True)
     # o tempo conta a leitura das imagens, os defeitos, o pre-processamento e as features,
     # num so processo
-    pd.DataFrame(tempos).to_csv(pasta / "tempo_features.csv", index=False)
+    # a robustez grava o tempo em outro arquivo, para nao apagar o tempo do treino e da validacao
+    nome_tempo = "tempo_features_robustez.csv" if robustez else "tempo_features.csv"
+    pd.DataFrame(tempos).to_csv(pasta / nome_tempo, index=False)
 
 
 if __name__ == "__main__":

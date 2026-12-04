@@ -12,6 +12,15 @@ def ler_manifesto(nome):
     return pd.read_csv(PASTA_MANIFESTOS / nome, usecols=["image_id", "image_path"])
 
 
+def ler_robustez():
+    # robustness.csv so com o id, a imagem de origem e o defeito. A coluna label fica de fora,
+    # como nos outros manifestos, e o rotulo vem do labels.csv pelo source_image_id.
+    # As colunas do defeito ganham os nomes da validacao estressada (tipo, parametros e seed)
+    tabela = pd.read_csv(PASTA_MANIFESTOS / "robustness.csv",
+                         usecols=["image_id", "source_image_id", "perturbation", "parameters", "seed"])
+    return tabela.rename(columns={"perturbation": "tipo", "parameters": "parametros"})
+
+
 def ler_rotulos(ids):
     # numero da classe (0 a 8) de cada id, sempre pelo labels.csv
     tabela = pd.read_csv(PASTA_MANIFESTOS / "labels.csv", usecols=["image_id", "label"])

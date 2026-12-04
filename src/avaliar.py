@@ -6,6 +6,8 @@
 #   python src/avaliar.py comparar <familia> [grupo] tabela de uma familia (A ou B). Grupo M2
 #     (o padrao): o M1 e as variantes do M2. Grupo M3: o M1, a variante do M2 do D13, o M3 e o M4.
 #     Grupo M5: o M1, o M4 e o M5
+#   python src/avaliar.py robustez                   tabela da robustez oficial de todos os
+#     modelos (notas/decisoes.md, D16), em resultados/robustez_oficial.md
 
 import json
 import subprocess
@@ -15,7 +17,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import confusion_matrix, f1_score
 
-from config import (CLASSES, CONDICOES, MODELOS_A, PASTA_KIT, PASTA_MANIFESTOS,
+from config import (CLASSES, CONDICOES, MODELOS_A, MODELOS_B, PASTA_KIT, PASTA_MANIFESTOS,
                     PASTA_RESULTADOS, SEED, VARIANTE_M4)
 from dados import ler_rotulos
 
@@ -64,6 +66,32 @@ def tabela_estressada(predicoes, f1_limpo):
             for classe, valor in zip(CLASSES, m["f1"]):
                 linha[f"f1_{classe}"] = valor
             linhas.append(linha)
+    return pd.DataFrame(linhas)
+
+
+def tabela_robustez(robustez, previstos, previsto_limpo):
+    # robustez: o manifesto (ler_robustez), e previstos as classes previstas na mesma ordem
+    # previsto_limpo: a classe prevista na validacao limpa de cada image_id, na mesma seed
+    # uma linha para o total e uma por tipo de defeito. A queda compara as mesmas imagens: o
+    # F1-macro delas na validacao limpa menos o F1-macro delas com o defeito. No total sao as
+    # 2.250, e o F1 limpo e o da validacao inteira
+    rotulos = np.array(ler_rotulos(robustez["source_image_id"]))
+    rob = np.array([CLASSES.index(c) for c in previstos])
+    limpo = np.array([CLASSES.index(previsto_limpo[i]) for i in robustez["source_image_id"]])
+    linhas = []
+    for tipo in ["total"] + list(CONDICOES):
+        if tipo == "total":
+            parte = np.ones(len(robustez), dtype=bool)
+        else:
+            parte = (robustez["tipo"] == tipo).to_numpy()
+        m = metricas(rotulos[parte], rob[parte])
+        f1_limpo = metricas(rotulos[parte], limpo[parte])["f1_macro"]
+        linha = {"tipo": tipo, "parametros": "; ".join(sorted(robustez.loc[parte, "parametros"].unique()))
+                 if tipo != "total" else "", "imagens": int(parte.sum()),
+                 "f1_macro": m["f1_macro"], "f1_limpo": f1_limpo, "queda": f1_limpo - m["f1_macro"]}
+        for classe, valor in zip(CLASSES, m["f1"]):
+            linha[f"f1_{classe}"] = valor
+        linhas.append(linha)
     return pd.DataFrame(linhas)
 
 
@@ -264,8 +292,71 @@ def comparar(familia, grupo="M2"):
     print(f"comparacao salva em resultados/{arquivo.name}")
 
 
+def robustez():
+    # uma linha por modelo: F1 limpo, F1 na robustez, queda total, queda media na validacao
+    # estressada (para comparar) e queda por tipo de defeito. Na familia B, media das 3 seeds
+    # com o desvio entre elas
+    nomes = {"brightness_contrast": "brilho e contraste", "jpeg": "JPEG",
+             "gaussian_blur": "desfoque", "gaussian_noise": "ruído"}
+    cabecalho = (["Modelo", "F1 limpo", "F1 na robustez", "Queda na robustez",
+                  "Queda média na validação estressada"]
+                 + [f"Queda {nomes[t]}" for t in CONDICOES])
+    texto = [
+        "# Robustez oficial",
+        "",
+        "Arquivo gerado por src/avaliar.py. Robustez rodada depois do commit de congelamento "
+        "(tag congelamento), uma vez por modelo e seed, só para relatar (notas/decisoes.md, D15 e "
+        "D16). Cada uma das 2.250 imagens da validação recebe um defeito, com o tipo, os parâmetros "
+        "e a seed da sua linha do robustness.csv: brilho e contraste (b = 0,15 e c = 1,20), JPEG "
+        "(qualidade 35), desfoque (sigma 1,2) e ruído (desvio 12), cerca de 560 imagens de cada.",
+        "",
+        "F1 limpo é o F1-macro na validação limpa, e F1 na robustez, o F1-macro nas 2.250 linhas do "
+        "robustness.csv, conferido no avaliador oficial. As quedas estão em pontos (1 ponto vale "
+        "0,01). A queda na robustez é o F1 limpo menos o F1 na robustez, nas mesmas 2.250 imagens. "
+        "A queda de cada tipo compara as mesmas imagens: o F1-macro delas na validação limpa menos "
+        "o F1-macro delas com o defeito. Ao lado, a queda média nas 12 condições da validação "
+        "estressada, a medida usada na escolha.",
+        "",
+        "Família A: seed 42. Família B: média das seeds 42, 43 e 44, com o desvio padrão amostral "
+        "entre elas entre parênteses. Modelo final: B-M3 (D15).",
+        "",
+        linha_tabela(cabecalho),
+        "|---" * len(cabecalho) + "|",
+    ]
+    for modelo in list(MODELOS_A) + list(MODELOS_B):
+        seeds = [SEED] if modelo in MODELOS_A else SEEDS_B
+        pastas = [PASTA_RESULTADOS / modelo / f"seed{s}" for s in seeds]
+        if not all((p / "metricas_robustness.csv").exists() for p in pastas):
+            texto.append(linha_tabela([modelo, "ainda não medido"] + [""] * (len(cabecalho) - 2)))
+            continue
+        valores = []
+        for p in pastas:
+            r = pd.read_csv(p / "metricas_robustness.csv").set_index("tipo")
+            e = pd.read_csv(p / "metricas_val_estressada.csv")
+            linha = [r.loc["total", "f1_limpo"], r.loc["total", "f1_macro"],
+                     r.loc["total", "queda"] * 100, e["queda"].mean() * 100]
+            linha += [r.loc[t, "queda"] * 100 for t in CONDICOES]
+            valores.append(linha)
+        valores = np.array(valores)
+        celulas = []
+        for k in range(valores.shape[1]):
+            casas = 4 if k < 2 else 2
+            celula = numero(valores[:, k].mean(), casas)
+            if len(seeds) > 1:
+                celula += f" ({numero(valores[:, k].std(ddof=1), casas)})"
+            celulas.append(celula)
+        texto.append(linha_tabela([modelo] + celulas))
+    texto.append("")
+    arquivo = PASTA_RESULTADOS / "robustez_oficial.md"
+    arquivo.write_text("\n".join(texto), encoding="utf-8", newline="\n")
+    print("\n".join(texto))
+    print(f"tabela salva em resultados/{arquivo.name}")
+
+
 def main():
-    if len(sys.argv) == 4 and sys.argv[1] == "conferir" and sys.argv[3].isdigit():
+    if len(sys.argv) == 2 and sys.argv[1] == "robustez":
+        robustez()
+    elif len(sys.argv) == 4 and sys.argv[1] == "conferir" and sys.argv[3].isdigit():
         conferir(sys.argv[2], int(sys.argv[3]))
     elif len(sys.argv) == 3 and sys.argv[1] == "resumo":
         resumo(sys.argv[2])
@@ -275,7 +366,8 @@ def main():
     else:
         sys.exit("uso: python src/avaliar.py conferir <modelo> <seed>, "
                  "python src/avaliar.py resumo <modelo> ou "
-                 "python src/avaliar.py comparar <A ou B> [M2, M3 ou M5]")
+                 "python src/avaliar.py comparar <A ou B> [M2, M3 ou M5] ou "
+                 "python src/avaliar.py robustez")
 
 
 if __name__ == "__main__":
