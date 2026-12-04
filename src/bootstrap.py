@@ -6,6 +6,7 @@
 # Uso: python src/bootstrap.py <grupo>
 #   M2: variantes do M2 contra o M1, M2ab contra M2a e B-M1 contra A-M1 (bootstrap_M2.md)
 #   M3: M3 e M4 contra o M1, contra a variante do M2 do D13 e entre si (bootstrap_M3_M4.md)
+#   M5: M5 contra o M4 e contra o M1, B-M3 contra A-M1 e B-M5 contra B-M3 (bootstrap_M5.md)
 
 import json
 import sys
@@ -14,7 +15,7 @@ import numpy as np
 import pandas as pd
 
 from avaliar import SEEDS_B, linha_tabela
-from config import CLASSES, CONDICOES, MODELOS_A, PASTA_RESULTADOS, SEED, VARIANTE_M4
+from config import CLASSES, CONDICOES, MODELOS_A, MODELOS_B, PASTA_RESULTADOS, SEED, VARIANTE_M4
 from dados import ler_manifesto, ler_rotulos
 
 REAMOSTRAGENS = 1000
@@ -49,9 +50,23 @@ COMPARACOES_M3 = [
         ("A-M4", VA, "limpa"), ("A-M4", VA, "estressada"),
         ("B-M4", VB, "limpa"), ("B-M4", VB, "estressada")]),
 ]
+COMPARACOES_M5 = [
+    ("1. M5 contra o M4", [
+        ("A-M5", "A-M4", "limpa"), ("A-M5", "A-M4", "estressada"),
+        ("B-M5", "B-M4", "limpa"), ("B-M5", "B-M4", "estressada")]),
+    ("2. M5 contra o M1", [
+        ("A-M5", "A-M1", "limpa"), ("A-M5", "A-M1", "estressada"),
+        ("B-M5", "B-M1", "limpa"), ("B-M5", "B-M1", "estressada")]),
+    ("3. B-M3 contra A-M1", [
+        ("B-M3", "A-M1", "limpa"), ("B-M3", "A-M1", "estressada")]),
+    # o passo 3 da regra do D11 compara os dois maiores F1 estressados entre os elegiveis
+    ("4. B-M5 contra B-M3, os dois maiores F1 estressados (passo 3 da regra do D11)", [
+        ("B-M5", "B-M3", "limpa"), ("B-M5", "B-M3", "estressada")]),
+]
 GRUPOS = {
     "M2": ("Bootstrap pareado das variantes do M2", COMPARACOES_M2, "bootstrap_M2.md"),
     "M3": ("Bootstrap pareado do M3 e do M4", COMPARACOES_M3, "bootstrap_M3_M4.md"),
+    "M5": ("Bootstrap pareado do M5", COMPARACOES_M5, "bootstrap_M5.md"),
 }
 
 
@@ -133,6 +148,9 @@ def main():
     ids = list(validacao["image_id"])
     rotulos = np.array(ler_rotulos(ids))
     pesos = sortear(len(ids))
+    # comparacoes da familia B contra a A, para explicar as seeds no texto
+    mistas = [(primeiro, segundo) for _, lista in comparacoes for primeiro, segundo, _ in lista
+              if primeiro in MODELOS_B and segundo in MODELOS_A]
 
     # mede uma vez cada modelo e seed que aparece nas comparacoes
     medidas = {}
@@ -159,8 +177,8 @@ def main():
         "diferença sem reamostrar em cada seed. A diferença é consistente se o intervalo não contém "
         "zero e as três seeds apontam na mesma direção do intervalo. Na família A só há a seed 42, "
         "e basta o intervalo não conter zero."
-        + (" No B-M1 contra o A-M1, cada seed do B-M1 é comparada com o A-M1 da seed 42."
-           if comparacoes is COMPARACOES_M2 else ""),
+        + "".join(f" No {b} contra o {a}, cada seed do {b} é comparada com o {a} da seed 42."
+                  for b, a in dict.fromkeys(mistas)),
     ]
     for titulo, lista in comparacoes:
         linhas += ["", f"## {titulo}", "",
