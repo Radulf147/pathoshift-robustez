@@ -109,3 +109,18 @@ Nenhuma decisão usa o robustness.csv.
 - Como a regra foi aplicada: fica o maior F1-macro na validação limpa, o de C = 10, 1,47 ponto acima de C = 1. A validação estressada não entrou na escolha.
 - Consequência: o melhor valor ficou na ponta da grade, então um C maior talvez desse um pouco mais. Não testamos, porque a grade foi fixada antes (D1) e o A-M1 é o baseline simples, não o modelo que estamos otimizando.
 - Observação: o treino e a predição usam 1 thread do BLAS. Com as 12 threads padrão, o treino ficou até 60 vezes mais lento neste notebook, e o número de threads mudava um pouco o modelo (com C = 10, 0,8842 com 12 threads e 0,8833 com 1). A escolha seria a mesma nos dois casos.
+
+## D10. Técnicas de pré-processamento A e B (etapas 1.5 e 1.6)
+
+- Data: 03/12/2026, antes de rodar qualquer variante do M2.
+- Diagnóstico: queda média dos dois baselines na validação estressada (A-M1 seed 42, B-M1 média de 3 seeds): ruído 37,76; brilho e contraste 22,02; desfoque 18,21; JPEG 6,05 pontos.
+- Técnica A, contra o ruído (maior queda): filtro gaussiano com sigma 0,8 em todas as imagens, cv2.GaussianBlur(imagem, (0, 0), 0.8). Base: Restauração, p. 5 e 6, e Filtros no Espaço, p. 26 a 33. A mediana ficou de fora porque os slides a indicam para ruído impulsivo, e o nosso é gaussiano.
+- Técnica B, contra brilho e contraste (segunda maior queda): alongamento linear por imagem entre os percentis 1 e 99, calculados com os três canais juntos e aplicados igual nos três, cortando em [0, 255]. Base: Fundamentos, p. 40 a 42. Os mesmos limites nos três canais porque o defeito aplica o mesmo brilho e contraste em todos, e o alongamento por canal mudaria a proporção entre as cores.
+- No M2ab, o filtro vem antes do alongamento, para o alongamento não ampliar o ruído.
+- Parâmetros fixos (sigma 0,8, percentis 1 e 99), sem ajuste depois de ver resultado.
+- Hipóteses, registradas antes de rodar:
+  1. A reduz a queda no ruído nas duas famílias, principalmente no ruído forte, com perda pequena na validação limpa: no máximo 1 ponto na família B, mais na família A, que depende de bordas e textura.
+  2. B reduz a queda no brilho e contraste, mais na família A, cujas features de cor mudam direto com o brilho.
+  3. B pode piorar BACK e ADI, que são quase uniformes e perdem o brilho absoluto.
+  4. O efeito de A no desfoque é incerto: pode ajudar, por aproximar as imagens do treino das desfocadas, ou atrapalhar, por somar perda de detalhe.
+  5. O pré-processamento ajuda mais a família A do que a B (H4 do planejamento).
