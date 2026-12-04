@@ -1,0 +1,22 @@
+descricao,modelo,seed,condicao,valor
+imagens previstas como BACK,B-M1,42,"validação estressada, ruído forte (σ 18)",1974
+imagens,B-M1,42,"validação estressada, ruído forte (σ 18)",2250
+erros,B-M1,42,"validação estressada, ruído forte (σ 18)",1925
+erros previstos como BACK,B-M1,42,"validação estressada, ruído forte (σ 18)",1724
+erros do B-M1 que o B-M2a corrige,B-M2a contra B-M1,42,"validação estressada, 12 condições",2316
+erros do B-M1 que o B-M2a corrige,B-M2a contra B-M1,42,"validação estressada, ruído forte (σ 18)",1817
+acertos do B-M1 que o B-M2a passa a errar,B-M2a contra B-M1,42,"validação estressada, 12 condições",320
+erros,B-M3,42,robustez oficial,37
+erros com brilho e contraste,B-M3,42,robustez oficial,5
+erros com JPEG,B-M3,42,robustez oficial,12
+erros com desfoque,B-M3,42,robustez oficial,5
+erros com ruído,B-M3,42,robustez oficial,15
+MUS previsto como STR,B-M3,42,robustez oficial,10
+MUS ou MUC previstos como STR,B-M3,42,validação limpa,8
+MUS previstos como STR,B-M3,42,validação limpa,6
+MUC previstos como STR,B-M3,42,validação limpa,2
+imagens de ADI,B-M1 e B-M2b,42,"validação estressada, brilho e contraste forte (b 0,2, c 1,3)",250
+ADI previstas como BACK,B-M2b,42,"validação estressada, brilho e contraste forte (b 0,2, c 1,3)",208
+"das ADI que o B-M2b manda para BACK, acertos do B-M1",B-M1,42,"validação estressada, brilho e contraste forte (b 0,2, c 1,3)",192
+acertos em ADI,B-M1,42,"validação estressada, brilho e contraste forte (b 0,2, c 1,3)",230
+acertos em ADI,B-M2b,42,"validação estressada, brilho e contraste forte (b 0,2, c 1,3)",36
