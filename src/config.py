@@ -56,22 +56,25 @@ VALORES_C = [0.1, 1, 10]  # candidatos, escolhidos na validacao limpa
 MAX_ITER = 5000  # alto o bastante para o lbfgs convergir. O treino confere
 C_LOGISTICA = 10  # escolhido na etapa 1.2 (notas/decisoes.md, D9)
 
-# o que muda em cada modelo da familia A
+# o que muda em cada modelo. A aumentacao pode ser None (sem), "metade" (M3 e M4, D12:
+# cada imagem tem 50% de chance de defeito) ou "copia" (M5, D14: as 9.000 imagens limpas
+# mais uma copia de cada com defeito)
 MODELOS_A = {
-    "A-M1": {"preproc": None, "aumentacao": False},
-    "A-M2a": {"preproc": "a", "aumentacao": False},
-    "A-M2b": {"preproc": "b", "aumentacao": False},
-    "A-M2ab": {"preproc": "ab", "aumentacao": False},
-    "A-M3": {"preproc": None, "aumentacao": True},
-    "A-M4": {"preproc": "ab", "aumentacao": True},  # o pre-processamento do A-M2ab (D13)
+    "A-M1": {"preproc": None, "aumentacao": None},
+    "A-M2a": {"preproc": "a", "aumentacao": None},
+    "A-M2b": {"preproc": "b", "aumentacao": None},
+    "A-M2ab": {"preproc": "ab", "aumentacao": None},
+    "A-M3": {"preproc": None, "aumentacao": "metade"},
+    "A-M4": {"preproc": "ab", "aumentacao": "metade"},  # o pre-processamento do A-M2ab (D13)
+    "A-M5": {"preproc": "ab", "aumentacao": "copia"},  # o M4 com o dobro de imagens (D14)
 }
 
-# o que muda em cada modelo da familia B
 MODELOS_B = {
-    "B-M1": {"preproc": None, "aumentacao": False},
-    "B-M2a": {"preproc": "a", "aumentacao": False},
-    "B-M2b": {"preproc": "b", "aumentacao": False},
-    "B-M2ab": {"preproc": "ab", "aumentacao": False},
-    "B-M3": {"preproc": None, "aumentacao": True},
-    "B-M4": {"preproc": "a", "aumentacao": True},  # o pre-processamento do B-M2a (D13)
+    "B-M1": {"preproc": None, "aumentacao": None},
+    "B-M2a": {"preproc": "a", "aumentacao": None},
+    "B-M2b": {"preproc": "b", "aumentacao": None},
+    "B-M2ab": {"preproc": "ab", "aumentacao": None},
+    "B-M3": {"preproc": None, "aumentacao": "metade"},
+    "B-M4": {"preproc": "a", "aumentacao": "metade"},  # o pre-processamento do B-M2a (D13)
+    "B-M5": {"preproc": "a", "aumentacao": "copia"},  # o M4 com o dobro de imagens (D14)
 }

@@ -1,7 +1,7 @@
 # Preparacao de toda imagem, nas duas familias (notas/arquitetura.md, secao 3).
 # Primeiro o defeito, depois o pre-processamento do modelo. Nada disso e salvo em disco.
 # As tecnicas A e B e a ordem entre elas estao em notas/decisoes.md, D10.
-# O sorteio da aumentacao (M3 e M4) esta em D12.
+# O sorteio da aumentacao (M3 e M4) esta em D12, e o das copias do M5 em D14.
 
 import cv2
 import numpy as np
@@ -10,11 +10,13 @@ from config import CHANCE_DEFEITO, CONDICOES, FAIXAS_AUMENTACAO, PERCENTIS_B, SI
 from perturbacoes import aplicar
 
 
-def sortear_defeito(gerador):
-    # aumentacao do M3 e do M4. gerador e um np.random.default_rng
+def sortear_defeito(gerador, chance=CHANCE_DEFEITO):
+    # aumentacao do M3, do M4 e do M5. gerador e um np.random.default_rng
+    # chance e a probabilidade de a imagem receber defeito: 50% no M3 e no M4 (D12) e 1 nas
+    # copias do M5 (D14)
     # devolve None (imagem sem defeito) ou (tipo, parametros, seed) no formato da validacao
     # estressada, para o preparar_imagem aplicar
-    if gerador.random() >= CHANCE_DEFEITO:
+    if gerador.random() >= chance:
         return None
     # os quatro tipos com a mesma chance, e a intensidade uniforme na faixa do tipo
     tipo = list(CONDICOES)[gerador.integers(4)]

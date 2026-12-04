@@ -2,6 +2,7 @@
 # validacao limpa e a da validacao estressada. Depois junta os resumos.
 # Uso: python src/rodar_treinos.py <modelo> [<modelo> ...], por exemplo
 #   python src/rodar_treinos.py B-M3 B-M4
+#   python src/rodar_treinos.py B-M5
 # Retoma de onde parou: cada passo e pulado se o arquivo que ele grava por ultimo ja existe.
 # A ordem e seed por seed (42 de todos os modelos, depois 43, depois 44), para uma rodada
 # interrompida deixar a comparacao completa pelo menos numa seed.
@@ -45,8 +46,15 @@ def main():
 
     for modelo in modelos:
         rodar(["avaliar.py", "resumo", modelo])
-    # a tabela do M3 e do M4 quando algum modelo tem aumentacao, se nao a do M2
-    grupo = "M3" if any(MODELOS_B[m]["aumentacao"] for m in modelos) else "M2"
+    # a tabela do M5 quando algum modelo tem copias, a do M3 e do M4 quando tem a aumentacao
+    # do D12, se nao a do M2
+    aumentacoes = [MODELOS_B[m]["aumentacao"] for m in modelos]
+    if "copia" in aumentacoes:
+        grupo = "M5"
+    elif "metade" in aumentacoes:
+        grupo = "M3"
+    else:
+        grupo = "M2"
     rodar(["avaliar.py", "comparar", "B", grupo])
     print(f"\ntudo pronto em {(time.perf_counter() - inicio) / 3600:.1f} h")
 

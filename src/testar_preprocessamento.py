@@ -1,5 +1,5 @@
 # Testes simples do pre-processamento do M2 (notas/decisoes.md, D10) e do sorteio da
-# aumentacao (D12).
+# aumentacao (D12 e D14).
 # Uso: python src/testar_preprocessamento.py. Para no primeiro teste que falhar.
 
 from collections import Counter
@@ -93,6 +93,16 @@ def testar_sorteio(imagens):
     assert all(q == int(q) for q in valores["quality"])
     assert min(valores["quality"]) == 15 and max(valores["quality"]) == 90
     print("ok: metade com defeito, quatro tipos com a mesma chance e intensidades nas faixas")
+
+    # com chance 1 (copias do M5, D14), todas recebem defeito, com os tipos na mesma chance
+    gerador = np.random.default_rng(SEED)
+    copias = [sortear_defeito(gerador, 1) for _ in range(10_000)]
+    assert all(d is not None for d in copias)
+    tipos = Counter(d[0] for d in copias)
+    print("   copias por tipo: " + ", ".join(f"{t} {tipos[t] / len(copias):.3f}" for t in CONDICOES))
+    assert set(tipos) == set(CONDICOES)
+    assert all(abs(n / len(copias) - 0.25) < 0.02 for n in tipos.values())
+    print("ok: com chance 1, todas as copias recebem defeito")
 
     # o defeito sorteado passa pelo preparar_imagem com e sem pre-processamento
     gerador = np.random.default_rng(SEED)

@@ -8,6 +8,8 @@
 #   No M3 e no M4 (aumentacao, notas/decisoes.md, D12), calcula so o treino, com os defeitos
 #   de um sorteio unico com seed 42. A validacao limpa e a estressada nao mudam com a
 #   aumentacao e vem do cache do modelo com o mesmo pre-processamento (A-M1 ou A-M2ab).
+#   No M5 (D14), calcula so as 9.000 copias com defeito, de outro sorteio unico com seed 42,
+#   e junta com as 9.000 limpas do cache do A-M2ab: 18.000 linhas.
 # Os outros scripts so leem o cache. Nenhuma imagem e gravada em disco.
 
 import sys
@@ -21,7 +23,8 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from threadpoolctl import threadpool_limits
 
-from config import MAX_ITER, MODELOS_A, PASTA_DERIVADOS, PASTA_RESULTADOS, RAIZ, SEED
+from config import (CHANCE_DEFEITO, MAX_ITER, MODELOS_A, PASTA_DERIVADOS, PASTA_RESULTADOS,
+                    RAIZ, SEED)
 from dados import abrir_imagem, ler_manifesto
 from preprocessamento import preparar_imagem, sortear_defeito
 
@@ -101,7 +104,7 @@ def calcular_limpo(caminhos, preproc=None):
 
 
 def calcular_aumentado(caminhos, defeitos, preproc=None):
-    # treino do M3 e do M4: o defeito sorteado de cada imagem (ou nenhum) entra antes do
+    # treino do M3 e do M4 e copias do M5: o defeito sorteado de cada imagem (ou nenhum) entra antes do
     # pre-processamento, no preparar_imagem
     return np.array([extrair_features(preparar_imagem(abrir_imagem(c), d, preproc))
                      for c, d in zip(caminhos, defeitos)])
@@ -120,19 +123,23 @@ def calcular_estressado(lista, preproc=None):
     return np.array(linhas)
 
 
-def arquivo_cache(conjunto, preproc, aumentacao=False):
+def arquivo_cache(conjunto, preproc, aumentacao=None):
     # sem pre-processamento, treino.npy; com o pre-processamento a, treino_a.npy
-    # o treino com aumentacao ganha _aum no fim, por exemplo treino_ab_aum.npy
+    # o treino com aumentacao ganha _aum (M3 e M4) ou _copia (M5) no fim, por exemplo
+    # treino_ab_aum.npy
     sufixo = "" if preproc is None else f"_{preproc}"
-    if aumentacao:
+    if aumentacao == "metade":
         sufixo += "_aum"
+    elif aumentacao == "copia":
+        sufixo += "_copia"
     return PASTA_CACHE / f"{conjunto}{sufixo}.npy"
 
 
-def carregar_features(conjunto, preproc=None, aumentacao=False):
+def carregar_features(conjunto, preproc=None, aumentacao=None):
     # conjunto: treino, validacao ou val_estressada. As linhas seguem a ordem do manifesto
     # ou da lista da validacao estressada. A aumentacao so existe no treino
-    arquivo = arquivo_cache(conjunto, preproc, aumentacao and conjunto == "treino")
+    # no M5, o treino tem as 9.000 limpas e depois as 9.000 copias, na ordem do train.csv
+    arquivo = arquivo_cache(conjunto, preproc, aumentacao if conjunto == "treino" else None)
     if not arquivo.exists():
         raise FileNotFoundError(f"{arquivo.name} nao esta no cache. Rode python src/features.py")
     return np.load(arquivo)
@@ -182,8 +189,11 @@ def main():
     nomes = ["treino", "validacao", "val_estressada"]
     if aumentacao:
         # a validacao limpa e a estressada sao as do modelo sem aumentacao com o mesmo
-        # pre-processamento, que ja tem que estar no cache
-        for nome in ["validacao", "val_estressada"]:
+        # pre-processamento, que ja tem que estar no cache. No M5, o treino limpo tambem
+        precisa = ["validacao", "val_estressada"]
+        if aumentacao == "copia":
+            precisa.append("treino")
+        for nome in precisa:
             if not arquivo_cache(nome, preproc).exists():
                 sys.exit(f"falta {arquivo_cache(nome, preproc).name} no cache. Rode antes o "
                          f"modelo sem aumentacao com o pre-processamento {preproc}")
@@ -194,16 +204,21 @@ def main():
         inicio = time.perf_counter()
         if nome == "treino" and aumentacao:
             # um sorteio so, com seed 42, na ordem do train.csv. O A-M3 e o A-M4 recebem os
-            # mesmos defeitos. A lista fica gravada para conferir
+            # mesmos defeitos. No M5 toda copia recebe defeito (D14). A lista fica gravada
+            # para conferir
             treino = ler_manifesto("train.csv")
             gerador = np.random.default_rng(SEED)
-            defeitos = [sortear_defeito(gerador) for _ in range(len(treino))]
+            chance = 1 if aumentacao == "copia" else CHANCE_DEFEITO
+            defeitos = [sortear_defeito(gerador, chance) for _ in range(len(treino))]
             pd.DataFrame({"image_id": treino["image_id"],
                           "tipo": [d[0] if d else "nenhum" for d in defeitos],
                           "parametros": [d[1] if d else "" for d in defeitos],
                           "seed": [d[2] if d else "" for d in defeitos]}).to_csv(
                 pasta / "aumentacao_treino.csv", index=False)
             X = calcular_aumentado(treino["image_path"], defeitos, preproc)
+            if aumentacao == "copia":
+                # primeiro as 9.000 limpas, do cache do modelo sem aumentacao, depois as copias
+                X = np.concatenate([carregar_features("treino", preproc), X])
         elif nome == "treino":
             X = calcular_limpo(ler_manifesto("train.csv")["image_path"], preproc)
         elif nome == "validacao":
@@ -211,7 +226,7 @@ def main():
         else:
             X = calcular_estressado(pd.read_csv(PASTA_DERIVADOS / "val_estressada.csv"), preproc)
         segundos = time.perf_counter() - inicio
-        np.save(arquivo_cache(nome, preproc, aumentacao and nome == "treino"), X)
+        np.save(arquivo_cache(nome, preproc, aumentacao if nome == "treino" else None), X)
         tempos.append({"conjunto": nome, "imagens": len(X), "segundos": segundos,
                        "ms_por_imagem": 1000 * segundos / len(X)})
         print(f"{nome}: {X.shape[0]} imagens x {X.shape[1]} features em {segundos:.1f} s", flush=True)

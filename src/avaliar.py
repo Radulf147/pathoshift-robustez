@@ -4,7 +4,8 @@
 #   python src/avaliar.py conferir <modelo> <seed>   compara Python e avaliador na validacao limpa
 #   python src/avaliar.py resumo <modelo>            junta a validacao estressada das seeds
 #   python src/avaliar.py comparar <familia> [grupo] tabela de uma familia (A ou B). Grupo M2
-#     (o padrao): o M1 e as variantes do M2. Grupo M3: o M1, a variante do M2 do D13, o M3 e o M4
+#     (o padrao): o M1 e as variantes do M2. Grupo M3: o M1, a variante do M2 do D13, o M3 e o M4.
+#     Grupo M5: o M1, o M4 e o M5
 
 import json
 import subprocess
@@ -204,13 +205,19 @@ def comparar(familia, grupo="M2"):
         titulo = f"# Família {familia}: M1 e variantes do M2"
         fonte = "Pré-processamento do M2 em notas/decisoes.md, D10."
         arquivo = PASTA_RESULTADOS / f"comparacao_M2_{familia}.md"
-    else:
+    elif grupo == "M3":
         variante = VARIANTE_M4[familia]
         modelos = [f"{familia}-M1", variante, f"{familia}-M3", f"{familia}-M4"]
         titulo = f"# Família {familia}: M1, {variante}, M3 e M4"
         fonte = ("Aumentação do M3 e do M4 em notas/decisoes.md, D12. O M4 usa o "
                  f"pré-processamento do {variante} (D13).")
         arquivo = PASTA_RESULTADOS / f"comparacao_M3_M4_{familia}.md"
+    else:
+        modelos = [f"{familia}-M1", f"{familia}-M4", f"{familia}-M5"]
+        titulo = f"# Família {familia}: M1, M4 e M5"
+        fonte = ("O M5 é o M4 com as 9.000 imagens de treino limpas mais uma cópia de cada com "
+                 "defeito sorteado, 18.000 no total (notas/decisoes.md, D14).")
+        arquivo = PASTA_RESULTADOS / f"comparacao_M5_{familia}.md"
     nomes = {"brightness_contrast": "Brilho e contraste", "jpeg": "JPEG",
              "gaussian_blur": "Desfoque", "gaussian_noise": "Ruído"}
     cabecalho = (["Modelo", "F1 limpo", "F1 estressado médio", "Queda média"]
@@ -263,12 +270,12 @@ def main():
     elif len(sys.argv) == 3 and sys.argv[1] == "resumo":
         resumo(sys.argv[2])
     elif (len(sys.argv) in (3, 4) and sys.argv[1] == "comparar" and sys.argv[2] in ("A", "B")
-          and sys.argv[3:] in ([], ["M2"], ["M3"])):
+          and sys.argv[3:] in ([], ["M2"], ["M3"], ["M5"])):
         comparar(sys.argv[2], *sys.argv[3:])
     else:
         sys.exit("uso: python src/avaliar.py conferir <modelo> <seed>, "
                  "python src/avaliar.py resumo <modelo> ou "
-                 "python src/avaliar.py comparar <A ou B> [M2 ou M3]")
+                 "python src/avaliar.py comparar <A ou B> [M2, M3 ou M5]")
 
 
 if __name__ == "__main__":

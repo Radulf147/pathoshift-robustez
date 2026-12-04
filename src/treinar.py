@@ -18,13 +18,19 @@ from features import carregar_features, treinar_classificador
 
 
 def treinar_familia_a(modelo, seed, pasta):
-    # features do cache feitas com o pre-processamento do modelo. No M3 e no M4, o treino
-    # usa as features das imagens com os defeitos sorteados (python src/features.py <modelo>)
+    # features do cache feitas com o pre-processamento do modelo. No M3, no M4 e no M5, o
+    # treino usa as features das imagens com os defeitos sorteados (python src/features.py <modelo>)
     arquivo = PASTA_MODELOS / f"{modelo}_seed{seed}.joblib"
     if arquivo.exists():
         sys.exit(f"{arquivo.name} ja existe. Para treinar de novo, guarde o arquivo antigo com outro nome")
-    X = carregar_features("treino", MODELOS_A[modelo]["preproc"], MODELOS_A[modelo]["aumentacao"])
+    aumentacao = MODELOS_A[modelo]["aumentacao"]
+    X = carregar_features("treino", MODELOS_A[modelo]["preproc"], aumentacao)
     y = ler_rotulos(ler_manifesto("train.csv")["image_id"])
+    if aumentacao == "copia":
+        # no M5 as linhas sao as 9.000 limpas e depois as 9.000 copias, na mesma ordem
+        y = y + y
+    if len(X) != len(y):
+        sys.exit(f"o cache tem {len(X)} linhas e o treino tem {len(y)} rotulos")
 
     print(f"== {modelo}, seed {seed}: regressao logistica, C = {C_LOGISTICA:g}", flush=True)
     classificador, segundos, n = treinar_classificador(C_LOGISTICA, X, y, seed)
@@ -39,7 +45,7 @@ def treinar_familia_a(modelo, seed, pasta):
 
 def montar_dados_b(modelo):
     # o pre-processamento vale no treino e na validacao da curva
-    # a aumentacao do M3 e do M4 so vale no treino. A validacao da curva fica limpa
+    # a aumentacao do M3, do M4 e do M5 so vale no treino. A validacao da curva fica limpa
     preproc = MODELOS_B[modelo]["preproc"]
     tabela = ler_manifesto("train.csv")
     treino = PatchDataset(tabela["image_path"], ler_rotulos(tabela["image_id"]), treino=True,

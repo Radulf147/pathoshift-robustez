@@ -11,7 +11,7 @@ from torch import nn
 from torch.utils.data import DataLoader, Dataset
 from torchvision import models
 
-from config import CLASSES, DECAIMENTO, EPOCAS, LOTE, WORKERS
+from config import CHANCE_DEFEITO, CLASSES, DECAIMENTO, EPOCAS, LOTE, WORKERS
 from dados import abrir_imagem
 from preprocessamento import preparar_imagem, sortear_defeito
 
@@ -44,9 +44,12 @@ class PatchDataset(Dataset):
     # rotulos vem de ler_rotulos (labels.csv). Na predicao nao precisa deles
     # defeitos, quando vem, tem um (tipo, parametros, seed) por imagem
     # preproc e o pre-processamento do modelo (None, "a", "b" ou "ab"), igual para todas
-    # aumentacao sorteia um defeito novo cada vez que a imagem e lida (M3 e M4, D12)
+    # aumentacao sorteia um defeito novo cada vez que a imagem e lida:
+    #   "metade" (M3 e M4, D12): defeito com chance de 50%
+    #   "copia" (M5, D14): o dataset tem o dobro do tamanho. A primeira metade sao as imagens
+    #   limpas, e a segunda, uma copia de cada, sempre com defeito
     def __init__(self, caminhos, rotulos=None, treino=False, defeitos=None, preproc=None,
-                 aumentacao=False):
+                 aumentacao=None):
         if aumentacao and (not treino or defeitos is not None):
             raise ValueError("a aumentacao so vale no treino, sem lista de defeitos")
         self.caminhos = list(caminhos)
@@ -57,16 +60,22 @@ class PatchDataset(Dataset):
         self.aumentacao = aumentacao
 
     def __len__(self):
+        if self.aumentacao == "copia":
+            return 2 * len(self.caminhos)
         return len(self.caminhos)
 
     def __getitem__(self, i):
+        # no M5, os indices da segunda metade sao as copias das mesmas imagens
+        copia = self.aumentacao == "copia" and i >= len(self.caminhos)
+        if copia:
+            i -= len(self.caminhos)
         defeito = None if self.defeitos is None else self.defeitos[i]
-        if self.aumentacao:
+        if self.aumentacao == "metade" or copia:
             # a seed do sorteio vem do gerador do torch, que o DataLoader fixa em cada worker
             # a partir da seed do treino, como nos espelhamentos e giros. Assim o sorteio muda
             # a cada epoca e se repete igual com a mesma seed
             gerador = np.random.default_rng(int(torch.randint(2**31 - 1, (1,))))
-            defeito = sortear_defeito(gerador)
+            defeito = sortear_defeito(gerador, 1 if copia else CHANCE_DEFEITO)
         # o defeito e o pre-processamento entram na imagem uint8, antes da normalizacao
         # do ImageNet
         imagem = preparar_imagem(abrir_imagem(self.caminhos[i]), defeito, self.preproc)
