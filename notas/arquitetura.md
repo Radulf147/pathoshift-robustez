@@ -201,7 +201,8 @@ pathoshift-crc/
 | treinar.py | Treina um modelo de qualquer família e mede o tempo de treino | Família, modelo e seed | Pesos em modelos/ e tempo |
 | prever.py | Prevê um conjunto e escreve o CSV no formato do contrato. Roda em CPU quando não há GPU | Modelo e manifesto | predictions_*.csv |
 | rodar_treinos.py | Roda em sequência o treino, a validação limpa e a estressada de vários modelos da família B nas 3 seeds, retomando de onde parou, e junta os resumos | Modelos | Os arquivos de treinar.py, prever.py e avaliar.py |
-| avaliar.py | Chama o avaliador oficial. Calcula métricas e bootstrap em Python na validação estressada e confere as métricas em Python contra o avaliador na validação limpa. Monta a tabela do M1 contra as variantes do M2 em cada família | Predições | metricas_*.json, metricas_val_estressada.csv, resumo_val_estressada.md e comparacao_M2_<família>.md |
+| avaliar.py | Chama o avaliador oficial. Calcula métricas em Python na validação estressada e confere as métricas em Python contra o avaliador na validação limpa. Monta a tabela do M1 contra as variantes do M2 em cada família | Predições | metricas_*.json, metricas_val_estressada.csv, resumo_val_estressada.md e comparacao_M2_<família>.md |
+| bootstrap.py | Bootstrap pareado do planejamento (seção 5): 1.000 reamostragens das 2.250 imagens da validação com seed 42, as mesmas para os dois modelos e para as 12 condições. Na família B, intervalo com a seed 42 e direção nas 3 seeds | Predições já gravadas | resultados/bootstrap_M2.md |
 | checar_dados.py | Já existe. Confere manifestos, caminhos e uma amostra de imagens | Manifestos | resultados/checagem_dados.txt |
 | 01_analise_inicial.ipynb | Classes, exemplos, cor e foco | Dados | Figuras |
 | 02_resultados.ipynb | Lê os resultados e monta as tabelas e figuras do relatório. Os scripts fazem o trabalho pesado (a confirmar, EA16) | resultados/ | Figuras e tabelas |
