@@ -3,7 +3,8 @@
 # Uso:
 #   python src/avaliar.py conferir <modelo> <seed>   compara Python e avaliador na validacao limpa
 #   python src/avaliar.py resumo <modelo>            junta a validacao estressada das seeds
-#   python src/avaliar.py comparar <familia>         compara o M1 e as variantes do M2 (A ou B)
+#   python src/avaliar.py comparar <familia> [grupo] tabela de uma familia (A ou B). Grupo M2
+#     (o padrao): o M1 e as variantes do M2. Grupo M3: o M1, a variante do M2 do D13, o M3 e o M4
 
 import json
 import subprocess
@@ -14,7 +15,7 @@ import pandas as pd
 from sklearn.metrics import confusion_matrix, f1_score
 
 from config import (CLASSES, CONDICOES, MODELOS_A, PASTA_KIT, PASTA_MANIFESTOS,
-                    PASTA_RESULTADOS, SEED)
+                    PASTA_RESULTADOS, SEED, VARIANTE_M4)
 from dados import ler_rotulos
 
 SEEDS_B = [42, 43, 44]  # a familia A so tem a seed 42
@@ -194,21 +195,32 @@ def resumo(modelo):
     print(f"resumo salvo em resultados/{modelo}/resumo_val_estressada.md")
 
 
-def comparar(familia):
+def comparar(familia, grupo="M2"):
     # uma linha por modelo: F1 limpo, F1 medio estressado e queda media por tipo de defeito
     # na familia B, media das 3 seeds com o desvio entre elas
     seeds = [SEED] if familia == "A" else SEEDS_B
+    if grupo == "M2":
+        modelos = [f"{familia}-M1", f"{familia}-M2a", f"{familia}-M2b", f"{familia}-M2ab"]
+        titulo = f"# Família {familia}: M1 e variantes do M2"
+        fonte = "Pré-processamento do M2 em notas/decisoes.md, D10."
+        arquivo = PASTA_RESULTADOS / f"comparacao_M2_{familia}.md"
+    else:
+        variante = VARIANTE_M4[familia]
+        modelos = [f"{familia}-M1", variante, f"{familia}-M3", f"{familia}-M4"]
+        titulo = f"# Família {familia}: M1, {variante}, M3 e M4"
+        fonte = ("Aumentação do M3 e do M4 em notas/decisoes.md, D12. O M4 usa o "
+                 f"pré-processamento do {variante} (D13).")
+        arquivo = PASTA_RESULTADOS / f"comparacao_M3_M4_{familia}.md"
     nomes = {"brightness_contrast": "Brilho e contraste", "jpeg": "JPEG",
              "gaussian_blur": "Desfoque", "gaussian_noise": "Ruído"}
     cabecalho = (["Modelo", "F1 limpo", "F1 estressado médio", "Queda média"]
                  + [f"Queda {nomes[t].lower() if t != 'jpeg' else 'JPEG'}" for t in CONDICOES])
     texto = [
-        f"# Família {familia}: M1 e variantes do M2",
+        titulo,
         "",
         "Arquivo gerado por src/avaliar.py. F1-macro na validação limpa, média do F1-macro nas 12 "
         "condições da validação estressada e queda média em pontos (1 ponto vale 0,01), no total "
-        "e por tipo de defeito (média das 3 intensidades). Pré-processamento do M2 em "
-        "notas/decisoes.md, D10.",
+        "e por tipo de defeito (média das 3 intensidades). " + fonte,
         "",
     ]
     if len(seeds) > 1:
@@ -218,7 +230,7 @@ def comparar(familia):
         texto += [f"Seed {seeds[0]}.", ""]
     texto += [linha_tabela(cabecalho), "|---" * len(cabecalho) + "|"]
 
-    for modelo in [f"{familia}-M1", f"{familia}-M2a", f"{familia}-M2b", f"{familia}-M2ab"]:
+    for modelo in modelos:
         pastas = [PASTA_RESULTADOS / modelo / f"seed{s}" for s in seeds]
         if not all((p / "metricas_val_estressada.csv").exists() for p in pastas):
             texto.append(linha_tabela([modelo, "ainda não medido"] + [""] * (len(cabecalho) - 2)))
@@ -240,7 +252,6 @@ def comparar(familia):
             celulas.append(celula)
         texto.append(linha_tabela([modelo] + celulas))
     texto.append("")
-    arquivo = PASTA_RESULTADOS / f"comparacao_M2_{familia}.md"
     arquivo.write_text("\n".join(texto), encoding="utf-8", newline="\n")
     print("\n".join(texto))
     print(f"comparacao salva em resultados/{arquivo.name}")
@@ -251,11 +262,13 @@ def main():
         conferir(sys.argv[2], int(sys.argv[3]))
     elif len(sys.argv) == 3 and sys.argv[1] == "resumo":
         resumo(sys.argv[2])
-    elif len(sys.argv) == 3 and sys.argv[1] == "comparar" and sys.argv[2] in ("A", "B"):
-        comparar(sys.argv[2])
+    elif (len(sys.argv) in (3, 4) and sys.argv[1] == "comparar" and sys.argv[2] in ("A", "B")
+          and sys.argv[3:] in ([], ["M2"], ["M3"])):
+        comparar(sys.argv[2], *sys.argv[3:])
     else:
         sys.exit("uso: python src/avaliar.py conferir <modelo> <seed>, "
-                 "python src/avaliar.py resumo <modelo> ou python src/avaliar.py comparar <A ou B>")
+                 "python src/avaliar.py resumo <modelo> ou "
+                 "python src/avaliar.py comparar <A ou B> [M2 ou M3]")
 
 
 if __name__ == "__main__":

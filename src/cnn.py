@@ -13,7 +13,7 @@ from torchvision import models
 
 from config import CLASSES, DECAIMENTO, EPOCAS, LOTE, WORKERS
 from dados import abrir_imagem
-from preprocessamento import preparar_imagem
+from preprocessamento import preparar_imagem, sortear_defeito
 
 # media e desvio do ImageNet, um valor por canal
 MEDIA = torch.tensor([0.485, 0.456, 0.406]).view(3, 1, 1)
@@ -44,18 +44,29 @@ class PatchDataset(Dataset):
     # rotulos vem de ler_rotulos (labels.csv). Na predicao nao precisa deles
     # defeitos, quando vem, tem um (tipo, parametros, seed) por imagem
     # preproc e o pre-processamento do modelo (None, "a", "b" ou "ab"), igual para todas
-    def __init__(self, caminhos, rotulos=None, treino=False, defeitos=None, preproc=None):
+    # aumentacao sorteia um defeito novo cada vez que a imagem e lida (M3 e M4, D12)
+    def __init__(self, caminhos, rotulos=None, treino=False, defeitos=None, preproc=None,
+                 aumentacao=False):
+        if aumentacao and (not treino or defeitos is not None):
+            raise ValueError("a aumentacao so vale no treino, sem lista de defeitos")
         self.caminhos = list(caminhos)
         self.rotulos = rotulos
         self.treino = treino
         self.defeitos = defeitos
         self.preproc = preproc
+        self.aumentacao = aumentacao
 
     def __len__(self):
         return len(self.caminhos)
 
     def __getitem__(self, i):
         defeito = None if self.defeitos is None else self.defeitos[i]
+        if self.aumentacao:
+            # a seed do sorteio vem do gerador do torch, que o DataLoader fixa em cada worker
+            # a partir da seed do treino, como nos espelhamentos e giros. Assim o sorteio muda
+            # a cada epoca e se repete igual com a mesma seed
+            gerador = np.random.default_rng(int(torch.randint(2**31 - 1, (1,))))
+            defeito = sortear_defeito(gerador)
         # o defeito e o pre-processamento entram na imagem uint8, antes da normalizacao
         # do ImageNet
         imagem = preparar_imagem(abrir_imagem(self.caminhos[i]), defeito, self.preproc)

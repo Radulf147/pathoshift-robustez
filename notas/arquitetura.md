@@ -68,11 +68,11 @@ Cada família tem as mesmas variantes. Dentro de uma família ficam iguais a rep
 |---|---|---|---|
 | M1 baseline | 9.000 imagens limpas | Nenhum. Só o "pré-processamento mínimo comum" do kit: conversão para float na família A e normalização do ImageNet na família B | 1, obrigatório |
 | M2 pré-processamento | 9.000 imagens limpas | Técnica A (filtro gaussiano com σ = 0,8), técnica B (alongamento linear entre os percentis 1 e 99) ou as duas, nessa ordem (decidido, D10). A ablação gera três variantes: M2a, M2b e M2ab | 1, obrigatório |
-| M3 aumentação | 9.000 imagens. Cada uma tem 50% de chance de receber um defeito sorteado (a confirmar, EA7) | Nenhum | 2 |
-| M4 pré-processamento e aumentação | A aumentação do M3 | A variante do M2 da mesma família com maior F1-macro médio na validação estressada (a confirmar, EA7) | 2 |
+| M3 aumentação | 9.000 imagens. Cada uma tem 50% de chance de receber um defeito sorteado (notas/decisoes.md, D12) | Nenhum | 2 |
+| M4 pré-processamento e aumentação | A aumentação do M3 | A variante do M2 escolhida no D13: A-M2ab na família A e B-M2a na família B | 2 |
 | M5 pré-processamento, aumentação e dobro de dados | 18.000 imagens: as 9.000 limpas e uma cópia de cada com defeito sorteado | A mesma do M4 | 3 |
 
-Na família A, a aumentação é estática: os sorteios saem uma vez de np.random.default_rng(42), e as features são calculadas uma vez. Na família B, o defeito é sorteado de novo a cada época, com gerador semeado, que é o jeito natural de treinar uma CNN.
+Na família A, a aumentação é estática: os sorteios saem uma vez de np.random.default_rng(42), e as features são calculadas uma vez. O A-M3 e o A-M4 recebem os mesmos defeitos, gravados em resultados/<modelo>/aumentacao_treino.csv. Na família B, o defeito é sorteado de novo a cada época, que é o jeito natural de treinar uma CNN. A seed de cada sorteio vem do gerador do torch em cada worker, o mesmo dos espelhamentos e giros, que o DataLoader fixa a partir da seed do treino. Nas duas famílias, quem sorteia é sortear_defeito, em src/preprocessamento.py, e o defeito sorteado entra no preparar_imagem antes do pré-processamento do modelo.
 
 O que cada comparação responde:
 
@@ -109,7 +109,7 @@ Parâmetros por conjunto:
 | Desfoque | σ = 1,2 | σ = 0,6 | σ = 1,0 | σ = 1,8 | σ entre 0,3 e 2,0 |
 | Ruído | σ = 12 | σ = 5 | σ = 10 | σ = 18 | σ entre 2 e 20 |
 
-As intensidades da validação estressada (decidido, EA2) cercam os valores do robustness.csv sem repeti-los. Os valores do professor são públicos no manifesto, mas nenhuma escolha usa resultado da robustez. A aumentação (a confirmar, EA7) sorteia valores contínuos e nunca usa os valores exatos da robustez como alvo.
+As intensidades da validação estressada (decidido, EA2) cercam os valores do robustness.csv sem repeti-los. Os valores do professor são públicos no manifesto, mas nenhuma escolha usa resultado da robustez. A aumentação (D12) sorteia valores contínuos e nunca usa os valores exatos da robustez como alvo.
 
 A figura resultados/figuras/exemplos_perturbacoes.png mostra três imagens de classes diferentes, cada uma original e com os quatro defeitos nos parâmetros da robustez.
 
@@ -192,17 +192,17 @@ pathoshift-crc/
 | perturbacoes.py | Os 4 defeitos e aplicar(imagem, tipo, parametros, seed), com os parâmetros no formato do manifesto | Imagem uint8 e parâmetros | Imagem uint8 |
 | testar_perturbacoes.py | Testes simples das perturbações: determinismo, identidade e formato da saída | Algumas imagens da validação | Mensagens de ok |
 | figura_perturbacoes.py | Três imagens da validação com os quatro defeitos nos parâmetros da robustez | validation.csv | resultados/figuras/exemplos_perturbacoes.png |
-| preprocessamento.py | As técnicas A e B e preparar_imagem(img, defeito, preproc). O alongamento é aplicado como tabela de 256 níveis, com o mesmo resultado da conta pixel a pixel | Imagem uint8 | Imagem uint8 |
-| testar_preprocessamento.py | Testes simples do pré-processamento: formato da saída, determinismo, ordem das etapas e imagens de uma cor só | Algumas imagens da validação | Mensagens de ok |
-| features.py | Família A: extrair_features(img), o cálculo em lote com cache e o classificador (padronização e regressão logística) | Imagem | Vetor de números |
+| preprocessamento.py | As técnicas A e B, preparar_imagem(img, defeito, preproc) e sortear_defeito(gerador), o sorteio da aumentação. O alongamento é aplicado como tabela de 256 níveis, com o mesmo resultado da conta pixel a pixel | Imagem uint8 | Imagem uint8 |
+| testar_preprocessamento.py | Testes simples do pré-processamento: formato da saída, determinismo, ordem das etapas e imagens de uma cor só. Testes do sorteio da aumentação: repetição com a mesma seed, proporções e faixas | Algumas imagens da validação | Mensagens de ok |
+| features.py | Família A: extrair_features(img), o cálculo em lote com cache e o classificador (padronização e regressão logística). No M3 e no M4, calcula só o treino com os defeitos sorteados | Imagem | Vetor de números |
 | escolher_c.py | Treina a regressão logística do A-M1 com C = 0,1, 1 e 10 e junta o F1 na validação limpa. Não escolhe nada | Features do cache | resultados/A-M1_escolha/ |
-| cnn.py | Família B: Dataset do PyTorch, criação da CNN, laço de treino com precisão mista e predição | Imagens e configuração | Pesos e probabilidades |
+| cnn.py | Família B: Dataset do PyTorch (com o sorteio da aumentação no M3 e no M4), criação da CNN, laço de treino com precisão mista e predição | Imagens e configuração | Pesos e probabilidades |
 | gerar_val_estressada.py | Escreve a lista da validação estressada | validation.csv e config.py | data/derivados/val_estressada.csv |
 | treinar.py | Treina um modelo de qualquer família e mede o tempo de treino | Família, modelo e seed | Pesos em modelos/ e tempo |
 | prever.py | Prevê um conjunto e escreve o CSV no formato do contrato. Roda em CPU quando não há GPU | Modelo e manifesto | predictions_*.csv |
 | rodar_treinos.py | Roda em sequência o treino, a validação limpa e a estressada de vários modelos da família B nas 3 seeds, retomando de onde parou, e junta os resumos | Modelos | Os arquivos de treinar.py, prever.py e avaliar.py |
-| avaliar.py | Chama o avaliador oficial. Calcula métricas em Python na validação estressada e confere as métricas em Python contra o avaliador na validação limpa. Monta a tabela do M1 contra as variantes do M2 em cada família | Predições | metricas_*.json, metricas_val_estressada.csv, resumo_val_estressada.md e comparacao_M2_<família>.md |
-| bootstrap.py | Bootstrap pareado do planejamento (seção 5): 1.000 reamostragens das 2.250 imagens da validação com seed 42, as mesmas para os dois modelos e para as 12 condições. Na família B, intervalo com a seed 42 e direção nas 3 seeds | Predições já gravadas | resultados/bootstrap_M2.md |
+| avaliar.py | Chama o avaliador oficial. Calcula métricas em Python na validação estressada e confere as métricas em Python contra o avaliador na validação limpa. Monta a tabela do M1 contra as variantes do M2 e a do M1, da variante do D13, do M3 e do M4, em cada família | Predições | metricas_*.json, metricas_val_estressada.csv, resumo_val_estressada.md, comparacao_M2_<família>.md e comparacao_M3_M4_<família>.md |
+| bootstrap.py | Bootstrap pareado do planejamento (seção 5): 1.000 reamostragens das 2.250 imagens da validação com seed 42, as mesmas para os dois modelos e para as 12 condições. Na família B, intervalo com a seed 42 e direção nas 3 seeds. Um grupo de comparações para o M2 e outro para o M3 e o M4 | Predições já gravadas | resultados/bootstrap_M2.md e resultados/bootstrap_M3_M4.md |
 | checar_dados.py | Já existe. Confere manifestos, caminhos e uma amostra de imagens | Manifestos | resultados/checagem_dados.txt |
 | 01_analise_inicial.ipynb | Classes, exemplos, cor e foco | Dados | Figuras |
 | 02_resultados.ipynb | Lê os resultados e monta as tabelas e figuras do relatório. Os scripts fazem o trabalho pesado (a confirmar, EA16) | resultados/ | Figuras e tabelas |

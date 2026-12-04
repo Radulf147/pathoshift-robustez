@@ -1,12 +1,15 @@
-# Testes simples do pre-processamento do M2 (notas/decisoes.md, D10).
+# Testes simples do pre-processamento do M2 (notas/decisoes.md, D10) e do sorteio da
+# aumentacao (D12).
 # Uso: python src/testar_preprocessamento.py. Para no primeiro teste que falhar.
+
+from collections import Counter
 
 import numpy as np
 
-from config import SEED
+from config import CONDICOES, FAIXAS_AUMENTACAO, SEED
 from dados import abrir_imagem, ler_manifesto
-from perturbacoes import aplicar
-from preprocessamento import preparar_imagem, tecnica_a, tecnica_b
+from perturbacoes import aplicar, ler_parametros
+from preprocessamento import preparar_imagem, sortear_defeito, tecnica_a, tecnica_b
 
 
 def imagens_de_teste():
@@ -54,7 +57,56 @@ def main():
     alongada = tecnica_b(img)
     assert np.percentile(alongada, 1) <= 3 and np.percentile(alongada, 99) >= 252
     print("ok: casos de borda do alongamento")
+
+    testar_sorteio(imagens)
     print("todos os testes passaram")
+
+
+def testar_sorteio(imagens):
+    # a mesma seed da sempre os mesmos defeitos
+    a = [sortear_defeito(np.random.default_rng(SEED)) for _ in range(3)]
+    gerador_1, gerador_2 = np.random.default_rng(SEED), np.random.default_rng(SEED)
+    assert [sortear_defeito(gerador_1) for _ in range(1000)] == \
+        [sortear_defeito(gerador_2) for _ in range(1000)]
+    assert a[0] == a[1] == a[2]
+    print("ok: o sorteio se repete com a mesma seed")
+
+    # em 100.000 sorteios: metade com defeito, os quatro tipos com a mesma chance e as
+    # intensidades dentro das faixas
+    gerador = np.random.default_rng(SEED)
+    sorteios = [sortear_defeito(gerador) for _ in range(100_000)]
+    com_defeito = [d for d in sorteios if d is not None]
+    fracao = len(com_defeito) / len(sorteios)
+    tipos = Counter(d[0] for d in com_defeito)
+    print(f"   com defeito: {fracao:.3f}; por tipo: "
+          + ", ".join(f"{t} {tipos[t] / len(com_defeito):.3f}" for t in CONDICOES))
+    assert abs(fracao - 0.5) < 0.01
+    assert set(tipos) == set(CONDICOES)
+    assert all(abs(n / len(com_defeito) - 0.25) < 0.01 for n in tipos.values())
+    valores = {nome: [] for nome in FAIXAS_AUMENTACAO}
+    for _, parametros, _ in com_defeito:
+        for nome, valor in ler_parametros(parametros).items():
+            valores[nome].append(valor)
+    for nome, (baixo, alto) in FAIXAS_AUMENTACAO.items():
+        assert baixo <= min(valores[nome]) and max(valores[nome]) <= alto, nome
+    # a qualidade do JPEG e inteira e chega nas duas pontas
+    assert all(q == int(q) for q in valores["quality"])
+    assert min(valores["quality"]) == 15 and max(valores["quality"]) == 90
+    print("ok: metade com defeito, quatro tipos com a mesma chance e intensidades nas faixas")
+
+    # o defeito sorteado passa pelo preparar_imagem com e sem pre-processamento
+    gerador = np.random.default_rng(SEED)
+    vistos = set()
+    while len(vistos) < 4:
+        defeito = sortear_defeito(gerador)
+        if defeito is None:
+            continue
+        vistos.add(defeito[0])
+        for preproc in [None, "a", "ab"]:
+            x = preparar_imagem(imagens[0], defeito, preproc)
+            assert x.dtype == np.uint8 and x.shape == imagens[0].shape
+            assert np.array_equal(x, preparar_imagem(imagens[0], defeito, preproc))
+    print("ok: os quatro tipos sorteados passam pelo preparar_imagem")
 
 
 if __name__ == "__main__":

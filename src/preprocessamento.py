@@ -1,12 +1,36 @@
 # Preparacao de toda imagem, nas duas familias (notas/arquitetura.md, secao 3).
 # Primeiro o defeito, depois o pre-processamento do modelo. Nada disso e salvo em disco.
 # As tecnicas A e B e a ordem entre elas estao em notas/decisoes.md, D10.
+# O sorteio da aumentacao (M3 e M4) esta em D12.
 
 import cv2
 import numpy as np
 
-from config import PERCENTIS_B, SIGMA_A
+from config import CHANCE_DEFEITO, CONDICOES, FAIXAS_AUMENTACAO, PERCENTIS_B, SIGMA_A
 from perturbacoes import aplicar
+
+
+def sortear_defeito(gerador):
+    # aumentacao do M3 e do M4. gerador e um np.random.default_rng
+    # devolve None (imagem sem defeito) ou (tipo, parametros, seed) no formato da validacao
+    # estressada, para o preparar_imagem aplicar
+    if gerador.random() >= CHANCE_DEFEITO:
+        return None
+    # os quatro tipos com a mesma chance, e a intensidade uniforme na faixa do tipo
+    tipo = list(CONDICOES)[gerador.integers(4)]
+    f = FAIXAS_AUMENTACAO
+    if tipo == "brightness_contrast":
+        parametros = (f"brightness={gerador.uniform(*f['brightness'])};"
+                      f"contrast={gerador.uniform(*f['contrast'])}")
+    elif tipo == "jpeg":
+        parametros = f"quality={gerador.integers(f['quality'][0], f['quality'][1] + 1)}"
+    elif tipo == "gaussian_blur":
+        parametros = f"sigma={gerador.uniform(*f['sigma'])}"
+    else:
+        parametros = f"stddev={gerador.uniform(*f['stddev'])}"
+    # so o ruido usa a seed, mas ela e sorteada sempre
+    seed = int(gerador.integers(2**31 - 1))
+    return tipo, parametros, seed
 
 
 def tecnica_a(imagem):

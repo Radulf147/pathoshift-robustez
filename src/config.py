@@ -37,6 +37,20 @@ TAXA = 1e-4
 SIGMA_A = 0.8  # tecnica A: filtro gaussiano
 PERCENTIS_B = [1, 99]  # tecnica B: alongamento linear entre esses percentis
 
+# aumentacao do M3 e do M4 (notas/decisoes.md, D12): metade das imagens de treino recebe um
+# defeito, com o tipo sorteado entre os quatro e a intensidade uniforme nestas faixas
+CHANCE_DEFEITO = 0.5
+FAIXAS_AUMENTACAO = {
+    "brightness": [-0.20, 0.20],
+    "contrast": [0.80, 1.40],
+    "quality": [15, 90],  # inteiro, com as duas pontas
+    "sigma": [0.3, 2.0],
+    "stddev": [2, 20],
+}
+
+# variante do M2 usada no M4 de cada familia (notas/decisoes.md, D13)
+VARIANTE_M4 = {"A": "A-M2ab", "B": "B-M2a"}
+
 # familia A: regressao logistica multinomial (notas/decisoes.md, D1)
 VALORES_C = [0.1, 1, 10]  # candidatos, escolhidos na validacao limpa
 MAX_ITER = 5000  # alto o bastante para o lbfgs convergir. O treino confere
@@ -48,12 +62,16 @@ MODELOS_A = {
     "A-M2a": {"preproc": "a", "aumentacao": False},
     "A-M2b": {"preproc": "b", "aumentacao": False},
     "A-M2ab": {"preproc": "ab", "aumentacao": False},
+    "A-M3": {"preproc": None, "aumentacao": True},
+    "A-M4": {"preproc": "ab", "aumentacao": True},  # o pre-processamento do A-M2ab (D13)
 }
 
-# o que muda em cada modelo da familia B. M3 a M5 entram aqui quando a aumentacao existir
+# o que muda em cada modelo da familia B
 MODELOS_B = {
     "B-M1": {"preproc": None, "aumentacao": False},
     "B-M2a": {"preproc": "a", "aumentacao": False},
     "B-M2b": {"preproc": "b", "aumentacao": False},
     "B-M2ab": {"preproc": "ab", "aumentacao": False},
+    "B-M3": {"preproc": None, "aumentacao": True},
+    "B-M4": {"preproc": "a", "aumentacao": True},  # o pre-processamento do B-M2a (D13)
 }

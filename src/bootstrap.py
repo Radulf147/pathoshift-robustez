@@ -3,8 +3,9 @@
 # mesmas imagens sorteadas. Na validacao estressada, as mesmas imagens valem para as 12
 # condicoes, e a diferenca e entre as medias das 12.
 # Na familia B o intervalo usa a seed 42. As seeds 43 e 44 entram so para ver a direcao.
-# Uso: python src/bootstrap.py
-# Grava resultados/bootstrap_M2.md
+# Uso: python src/bootstrap.py <grupo>
+#   M2: variantes do M2 contra o M1, M2ab contra M2a e B-M1 contra A-M1 (bootstrap_M2.md)
+#   M3: M3 e M4 contra o M1, contra a variante do M2 do D13 e entre si (bootstrap_M3_M4.md)
 
 import json
 import sys
@@ -13,14 +14,15 @@ import numpy as np
 import pandas as pd
 
 from avaliar import SEEDS_B, linha_tabela
-from config import CLASSES, CONDICOES, MODELOS_A, PASTA_RESULTADOS, SEED
+from config import CLASSES, CONDICOES, MODELOS_A, PASTA_RESULTADOS, SEED, VARIANTE_M4
 from dados import ler_manifesto, ler_rotulos
 
 REAMOSTRAGENS = 1000
 
-# (titulo, lista de (primeiro modelo, segundo modelo, validacao)). A diferenca e o primeiro
-# menos o segundo
-COMPARACOES = [
+# cada grupo tem secoes (titulo, lista de (primeiro modelo, segundo modelo, validacao)).
+# A diferenca e o primeiro menos o segundo
+VA, VB = VARIANTE_M4["A"], VARIANTE_M4["B"]
+COMPARACOES_M2 = [
     ("1. Variantes do M2 contra o M1 da família", [
         ("A-M2a", "A-M1", "limpa"), ("A-M2a", "A-M1", "estressada"),
         ("A-M2b", "A-M1", "limpa"), ("A-M2b", "A-M1", "estressada"),
@@ -33,6 +35,24 @@ COMPARACOES = [
     ("3. Família B contra família A", [
         ("B-M1", "A-M1", "limpa"), ("B-M1", "A-M1", "estressada")]),
 ]
+COMPARACOES_M3 = [
+    ("1. M3 contra o M1", [
+        ("A-M3", "A-M1", "limpa"), ("A-M3", "A-M1", "estressada"),
+        ("B-M3", "B-M1", "limpa"), ("B-M3", "B-M1", "estressada")]),
+    ("2. M3 contra a variante do M2 do D13", [
+        ("A-M3", VA, "limpa"), ("A-M3", VA, "estressada"),
+        ("B-M3", VB, "limpa"), ("B-M3", VB, "estressada")]),
+    ("3. M4 contra o M3", [
+        ("A-M4", "A-M3", "limpa"), ("A-M4", "A-M3", "estressada"),
+        ("B-M4", "B-M3", "limpa"), ("B-M4", "B-M3", "estressada")]),
+    ("4. M4 contra a variante do M2 do D13", [
+        ("A-M4", VA, "limpa"), ("A-M4", VA, "estressada"),
+        ("B-M4", VB, "limpa"), ("B-M4", VB, "estressada")]),
+]
+GRUPOS = {
+    "M2": ("Bootstrap pareado das variantes do M2", COMPARACOES_M2, "bootstrap_M2.md"),
+    "M3": ("Bootstrap pareado do M3 e do M4", COMPARACOES_M3, "bootstrap_M3_M4.md"),
+}
 
 
 def sortear(n_imagens):
@@ -106,6 +126,9 @@ def pontos(valor):
 
 
 def main():
+    if len(sys.argv) != 2 or sys.argv[1] not in GRUPOS:
+        sys.exit(f"uso: python src/bootstrap.py <grupo>, com o grupo entre {list(GRUPOS)}")
+    titulo_grupo, comparacoes, nome_arquivo = GRUPOS[sys.argv[1]]
     validacao = ler_manifesto("validation.csv")
     ids = list(validacao["image_id"])
     rotulos = np.array(ler_rotulos(ids))
@@ -113,7 +136,7 @@ def main():
 
     # mede uma vez cada modelo e seed que aparece nas comparacoes
     medidas = {}
-    for _, lista in COMPARACOES:
+    for _, lista in comparacoes:
         for primeiro, segundo, _ in lista:
             for modelo in (primeiro, segundo):
                 for seed in SEEDS_B:
@@ -122,7 +145,7 @@ def main():
                         medidas[chave] = medir(*chave, ids, rotulos, pesos)
 
     linhas = [
-        "# Bootstrap pareado das variantes do M2",
+        f"# {titulo_grupo}",
         "",
         "Arquivo gerado por src/bootstrap.py, com o bootstrap pareado de notas/planejamento.md, "
         "seção 5. São 1.000 reamostragens com np.random.default_rng(42), cada uma com 2.250 imagens "
@@ -135,10 +158,11 @@ def main():
         "Na família B, a diferença e o intervalo usam a seed 42, e a coluna das seeds mostra a "
         "diferença sem reamostrar em cada seed. A diferença é consistente se o intervalo não contém "
         "zero e as três seeds apontam na mesma direção do intervalo. Na família A só há a seed 42, "
-        "e basta o intervalo não conter zero. No B-M1 contra o A-M1, cada seed do B-M1 é comparada "
-        "com o A-M1 da seed 42.",
+        "e basta o intervalo não conter zero."
+        + (" No B-M1 contra o A-M1, cada seed do B-M1 é comparada com o A-M1 da seed 42."
+           if comparacoes is COMPARACOES_M2 else ""),
     ]
-    for titulo, lista in COMPARACOES:
+    for titulo, lista in comparacoes:
         linhas += ["", f"## {titulo}", "",
                    linha_tabela(["Comparação", "Validação", "Diferença (seed 42)",
                                  "Intervalo de 95%", "Diferença nas seeds 42, 43 e 44",
@@ -167,7 +191,7 @@ def main():
                                         direcao, "sim" if consistente else "não"]))
 
     texto = "\n".join(linhas) + "\n"
-    with open(PASTA_RESULTADOS / "bootstrap_M2.md", "w", encoding="utf-8", newline="\n") as f:
+    with open(PASTA_RESULTADOS / nome_arquivo, "w", encoding="utf-8", newline="\n") as f:
         f.write(texto)
     print(texto)
 

@@ -1,9 +1,9 @@
 # Roda em sequencia, para cada seed e cada modelo da familia B: o treino, a predicao da
 # validacao limpa e a da validacao estressada. Depois junta os resumos.
 # Uso: python src/rodar_treinos.py <modelo> [<modelo> ...], por exemplo
-#   python src/rodar_treinos.py B-M2a B-M2b B-M2ab
+#   python src/rodar_treinos.py B-M3 B-M4
 # Retoma de onde parou: cada passo e pulado se o arquivo que ele grava por ultimo ja existe.
-# A ordem e seed por seed (42 dos tres modelos, depois 43, depois 44), para uma rodada
+# A ordem e seed por seed (42 de todos os modelos, depois 43, depois 44), para uma rodada
 # interrompida deixar a comparacao completa pelo menos numa seed.
 
 import subprocess
@@ -45,7 +45,9 @@ def main():
 
     for modelo in modelos:
         rodar(["avaliar.py", "resumo", modelo])
-    rodar(["avaliar.py", "comparar", "B"])
+    # a tabela do M3 e do M4 quando algum modelo tem aumentacao, se nao a do M2
+    grupo = "M3" if any(MODELOS_B[m]["aumentacao"] for m in modelos) else "M2"
+    rodar(["avaliar.py", "comparar", "B", grupo])
     print(f"\ntudo pronto em {(time.perf_counter() - inicio) / 3600:.1f} h")
 
 

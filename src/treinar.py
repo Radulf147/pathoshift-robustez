@@ -18,14 +18,12 @@ from features import carregar_features, treinar_classificador
 
 
 def treinar_familia_a(modelo, seed, pasta):
-    # M1 e M2, com as features do cache feitas com o pre-processamento do modelo
-    # a aumentacao (M3 a M5) entra aqui quando existir
-    if MODELOS_A[modelo]["aumentacao"]:
-        sys.exit(f"{modelo} ainda nao esta implementado")
+    # features do cache feitas com o pre-processamento do modelo. No M3 e no M4, o treino
+    # usa as features das imagens com os defeitos sorteados (python src/features.py <modelo>)
     arquivo = PASTA_MODELOS / f"{modelo}_seed{seed}.joblib"
     if arquivo.exists():
         sys.exit(f"{arquivo.name} ja existe. Para treinar de novo, guarde o arquivo antigo com outro nome")
-    X = carregar_features("treino", MODELOS_A[modelo]["preproc"])
+    X = carregar_features("treino", MODELOS_A[modelo]["preproc"], MODELOS_A[modelo]["aumentacao"])
     y = ler_rotulos(ler_manifesto("train.csv")["image_id"])
 
     print(f"== {modelo}, seed {seed}: regressao logistica, C = {C_LOGISTICA:g}", flush=True)
@@ -40,14 +38,12 @@ def treinar_familia_a(modelo, seed, pasta):
 
 
 def montar_dados_b(modelo):
-    # M1 e M2. O pre-processamento vale no treino e na validacao da curva
-    # os defeitos sorteados no treino (M3 a M5) entram aqui quando existirem
-    if MODELOS_B[modelo]["aumentacao"]:
-        sys.exit(f"{modelo} ainda nao esta implementado")
+    # o pre-processamento vale no treino e na validacao da curva
+    # a aumentacao do M3 e do M4 so vale no treino. A validacao da curva fica limpa
     preproc = MODELOS_B[modelo]["preproc"]
     tabela = ler_manifesto("train.csv")
     treino = PatchDataset(tabela["image_path"], ler_rotulos(tabela["image_id"]), treino=True,
-                          preproc=preproc)
+                          preproc=preproc, aumentacao=MODELOS_B[modelo]["aumentacao"])
     tabela = ler_manifesto("validation.csv")
     validacao = PatchDataset(tabela["image_path"], ler_rotulos(tabela["image_id"]),
                              preproc=preproc)
