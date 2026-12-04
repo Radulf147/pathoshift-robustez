@@ -52,3 +52,20 @@ O pip aceita as versões 2.15.0+cpu e 2.15.0+cu132 como 2.15.0 e não troca o to
 O notebook 03, só com as visualizações da apresentação, precisa também de `pip install -r requirements-extras.txt`. O resto do trabalho não usa esses pacotes.
 
 Coloque o pacote de dados da disciplina em `data/`.
+
+## Entrega
+
+Os CSVs entregues são `resultados/final/predictions_validation.csv` e `resultados/final/predictions_robustness.csv`, do modelo final B-M3 com a seed 42. Na mesma pasta ficam as métricas do avaliador oficial e o tempo de cada manifesto em CPU.
+
+Cada decisão do trabalho (D1 a D17) está em `notas/decisoes.md`, com a data, registrada antes do resultado que ela usa. O log dos experimentos está em `resultados/log_experimentos.md`.
+
+Para gerar os dois CSVs de novo, em CPU, com os pesos em `modelos/B-M3_seed42.pt` e o pacote de dados em `data/`:
+
+```powershell
+$env:CUDA_VISIBLE_DEVICES = "-1"
+.\.venv\Scripts\python.exe src\gerar_entrega.py B-M3 42
+```
+
+No Linux e no Mac: `CUDA_VISIBLE_DEVICES=-1 python src/gerar_entrega.py B-M3 42`.
+
+O script grava em `resultados/final/` e confere os dois CSVs no avaliador oficial, que precisa do Node.js. Se a pasta já tiver os entregáveis, ele para sem sobrescrever: mova a pasta antes de gerar de novo.
