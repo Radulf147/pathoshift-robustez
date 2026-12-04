@@ -50,7 +50,7 @@ Os rótulos de treino vêm só do labels.csv. Na validação estressada, o rótu
 Comando do avaliador, a partir da raiz do projeto:
 
 ```
-node data/PathoShift-CRC-kit/evaluate_pathoshift_crc.mjs --manifest data/PathoShift-CRC-kit/manifests/validation.csv --predictions resultados/A-M1/predictions_validation.csv --output resultados/A-M1/metricas_validation.json
+node data/PathoShift-CRC-kit/evaluate_pathoshift_crc.mjs --manifest data/PathoShift-CRC-kit/manifests/validation.csv --predictions resultados/A-M1/seed42/predictions_validation.csv --output resultados/A-M1/seed42/metricas_validation.json
 ```
 
 O avaliador grava e imprime um JSON com samples, accuracy, f1_macro, by_class (precision, recall, f1 e support) e confusion_matrix (classe real por fora, prevista por dentro). Ele recusa o CSV, com código de saída 2, se faltar coluna, se houver image_id repetido ou desconhecido, se o número de linhas não bater com o manifesto, se a confidence estiver fora de [0, 1] ou se a classe prevista não existir no manifesto. Um CSV salvo com BOM (utf-8-sig ou Excel) falha.
@@ -124,7 +124,9 @@ Cerca de 64 features por imagem, todas ligadas ao conteúdo da disciplina:
 | Frequência | Fração da energia do espectro da DFT em 5 anéis de frequência (5 números) | Se a textura é lisa ou granulada | Filtros na Frequência p. 15 a 18 e 24 |
 | Limiar | Fração de pixels acima do limiar de Otsu (1 número) | Quanto da imagem é claro, como fundo ou gordura | Segmentação p. 13 a 15 |
 
-As features são padronizadas com média e desvio do treino. O classificador é a regressão logística multinomial (decidido, EA1). A única escolha feita na validação limpa é a força da regularização C, entre 0,1, 1 e 10, com max_iter alto o bastante para convergir.
+As features são padronizadas com média e desvio do treino. O classificador é a regressão logística multinomial (decidido, EA1). A única escolha feita na validação limpa é a força da regularização C, entre 0,1, 1 e 10, com max_iter alto o bastante para convergir. Ficou C = 10 (decidido, D9).
+
+Escolhas nossas que os slides não fixam: as bordas, a DFT e o Otsu usam a imagem em tons de cinza do OpenCV (0,299 R + 0,587 G + 0,114 B); a DFT é calculada depois de tirar a média da imagem, para o termo DC não dominar a energia; os 5 anéis têm a mesma largura até a frequência máxima de cada eixo, e o último também leva os cantos do espectro; a variância do laplaciano como medida de foco. O treino e a predição da regressão logística usam 1 thread do BLAS, porque com todas as threads o treino ficou até 60 vezes mais lento no notebook do Raul e o número de threads mudava um pouco o modelo (D9).
 
 | Considerado | Decisão |
 |---|---|
@@ -191,7 +193,8 @@ pathoshift-crc/
 | testar_perturbacoes.py | Testes simples das perturbações: determinismo, identidade e formato da saída | Algumas imagens da validação | Mensagens de ok |
 | figura_perturbacoes.py | Três imagens da validação com os quatro defeitos nos parâmetros da robustez | validation.csv | resultados/figuras/exemplos_perturbacoes.png |
 | preprocessamento.py | As técnicas A e B e preparar_imagem(img, defeito, preproc) | Imagem uint8 | Imagem uint8 |
-| features.py | Família A: extrair_features(img) e o cálculo em lote com cache | Imagem | Vetor de números |
+| features.py | Família A: extrair_features(img), o cálculo em lote com cache e o classificador (padronização e regressão logística) | Imagem | Vetor de números |
+| escolher_c.py | Treina a regressão logística do A-M1 com C = 0,1, 1 e 10 e junta o F1 na validação limpa. Não escolhe nada | Features do cache | resultados/A-M1_escolha/ |
 | cnn.py | Família B: Dataset do PyTorch, criação da CNN, laço de treino com precisão mista e predição | Imagens e configuração | Pesos e probabilidades |
 | gerar_val_estressada.py | Escreve a lista da validação estressada | validation.csv e config.py | data/derivados/val_estressada.csv |
 | treinar.py | Treina um modelo de qualquer família e mede o tempo de treino | Família, modelo e seed | Pesos em modelos/ e tempo |
@@ -207,7 +210,7 @@ O que fica salvo em disco:
 
 | O que | Onde | Vai para o git? | Observação |
 |---|---|---|---|
-| Modelos da família A | modelos/A-<modelo>.joblib | Não | Poucos KB ou MB |
+| Modelos da família A | modelos/A-<modelo>_seed42.joblib | Não | Poucos KB. A seed fica no nome, como na família B, e os resultados ficam em resultados/A-<modelo>/seed42/ |
 | Pesos da família B | modelos/B-<modelo>_seed<n>.pt | Não | Cerca de 20 MB (EfficientNet-B0) a 100 MB (ResNet-50). Os do modelo final vão no zip (a confirmar, EA11) |
 | Features calculadas | cache/features/ | Não | Um arquivo .npy por conjunto, condição e pré-processamento. Recalculamos se o código mudar |
 | Lista da validação estressada | data/derivados/val_estressada.csv | Não | O script gera sempre a mesma lista |

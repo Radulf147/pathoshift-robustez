@@ -12,10 +12,11 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import confusion_matrix, f1_score
 
-from config import CLASSES, CONDICOES, PASTA_KIT, PASTA_MANIFESTOS, PASTA_RESULTADOS
+from config import (CLASSES, CONDICOES, MODELOS_A, PASTA_KIT, PASTA_MANIFESTOS,
+                    PASTA_RESULTADOS, SEED)
 from dados import ler_rotulos
 
-SEEDS = [42, 43, 44]
+SEEDS_B = [42, 43, 44]  # a familia A so tem a seed 42
 
 
 def rodar_avaliador(manifesto, predicoes, saida):
@@ -94,11 +95,14 @@ def linha_tabela(celulas):
 
 
 def resumo(modelo):
-    # media das 3 seeds em cada condicao e media das 12 condicoes
+    # media das seeds em cada condicao e media das 12 condicoes
+    # com uma seed so (familia A), as colunas de desvio ficam de fora
     pasta = PASTA_RESULTADOS / modelo
+    seeds = [SEED] if modelo in MODELOS_A else SEEDS_B
+    varias = len(seeds) > 1
     tabelas = []
     limpos = []
-    for seed in SEEDS:
+    for seed in seeds:
         t = pd.read_csv(pasta / f"seed{seed}" / "metricas_val_estressada.csv")
         t["seed"] = seed
         tabelas.append(t)
@@ -119,11 +123,14 @@ def resumo(modelo):
         f"# {modelo}: validação estressada",
         "",
         "Arquivo gerado por src/avaliar.py. As 2.250 imagens da validação em 12 condições "
-        "(notas/decisoes.md, D2), listadas em data/derivados/val_estressada.csv. Os números são a "
-        f"média das seeds {', '.join(map(str, SEEDS[:-1]))} e {SEEDS[-1]}. A queda é o F1-macro "
-        "limpo da mesma seed menos o F1-macro na condição, em pontos (1 ponto vale 0,01).",
+        "(notas/decisoes.md, D2), listadas em data/derivados/val_estressada.csv. Os números são "
+        + (f"a média das seeds {', '.join(map(str, seeds[:-1]))} e {seeds[-1]}" if varias
+           else f"da seed {seeds[0]}")
+        + ". A queda é o F1-macro limpo da mesma seed menos o F1-macro na condição, em pontos "
+        "(1 ponto vale 0,01).",
         "",
-        f"F1-macro na validação limpa, média das 3 seeds: {numero(f1_limpo, 4)}.",
+        f"F1-macro na validação limpa{', média das 3 seeds' if varias else ''}: "
+        f"{numero(f1_limpo, 4)}.",
         "",
         "## Queda média por tipo e intensidade (pontos)",
         "",
@@ -138,41 +145,39 @@ def resumo(modelo):
         numero(media.xs(n, level="nivel")["queda"].mean() * 100, 2) for n in niveis]
         + [numero(media["queda"].mean() * 100, 2)]))
 
-    texto += [
-        "",
-        "## F1-macro por condição",
-        "",
-        "O desvio é o desvio padrão amostral entre as 3 seeds.",
-        "",
-        linha_tabela(["Defeito", "Intensidade", "Parâmetros", "F1-macro", "Desvio",
-                      "Queda (pontos)"]),
-        "|---|---|---|---|---|---|",
-    ]
+    texto += ["", "## F1-macro por condição", ""]
+    if varias:
+        texto += ["O desvio é o desvio padrão amostral entre as 3 seeds.", ""]
+    texto += [linha_tabela(["Defeito", "Intensidade", "Parâmetros", "F1-macro"]
+                           + (["Desvio"] if varias else []) + ["Queda (pontos)"]),
+              "|---" * (6 if varias else 5) + "|"]
     for (tipo, nivel), linha in media.iterrows():
         texto.append(linha_tabela([nomes[tipo], nivel, CONDICOES[tipo][nivel].replace(";", "; "),
-                                   numero(linha["f1_macro"], 4), numero(desvio[(tipo, nivel)], 4),
-                                   numero(linha["queda"] * 100, 2)]))
-    texto.append(linha_tabela(["Média das 12", "", "", numero(media["f1_macro"].mean(), 4),
-                               numero(por_seed["f1_macro"].std(ddof=1), 4),
-                               numero(media["queda"].mean() * 100, 2)]))
+                                   numero(linha["f1_macro"], 4)]
+                                  + ([numero(desvio[(tipo, nivel)], 4)] if varias else [])
+                                  + [numero(linha["queda"] * 100, 2)]))
+    texto.append(linha_tabela(["Média das 12", "", "", numero(media["f1_macro"].mean(), 4)]
+                              + ([numero(por_seed["f1_macro"].std(ddof=1), 4)] if varias else [])
+                              + [numero(media["queda"].mean() * 100, 2)]))
+    texto.append("")
+    if varias:
+        texto += ["Na última linha, o desvio é o desvio entre as seeds da média das 12 condições "
+                  "de cada seed.", ""]
 
     texto += [
-        "",
-        "Na última linha, o desvio é o desvio entre as seeds da média das 12 condições de cada seed.",
-        "",
         "## Média das 12 condições em cada seed",
         "",
         linha_tabela(["Seed", "F1-macro limpo", "F1-macro estressado médio", "Queda (pontos)"]),
         "|---|---|---|---|",
     ]
-    for seed, m in zip(SEEDS, limpos):
+    for seed, m in zip(seeds, limpos):
         texto.append(linha_tabela([str(seed), numero(m["f1_macro"], 4),
                                    numero(por_seed.loc[seed, "f1_macro"], 4),
                                    numero(por_seed.loc[seed, "queda"] * 100, 2)]))
 
     texto += [
         "",
-        "## F1 por classe, média das 3 seeds",
+        "## F1 por classe" + (", média das 3 seeds" if varias else ""),
         "",
         linha_tabela(["Condição"] + CLASSES),
         "|---" * (1 + len(CLASSES)) + "|",

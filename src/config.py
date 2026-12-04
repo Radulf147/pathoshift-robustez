@@ -33,6 +33,16 @@ WORKERS = 2  # os aumentos dependem deste numero, entao ele fica igual em todos 
 ARQUITETURA = "efficientnet_b0"
 TAXA = 1e-4
 
+# familia A: regressao logistica multinomial (notas/decisoes.md, D1)
+VALORES_C = [0.1, 1, 10]  # candidatos, escolhidos na validacao limpa
+MAX_ITER = 5000  # alto o bastante para o lbfgs convergir. O treino confere
+C_LOGISTICA = 10  # escolhido na etapa 1.2 (notas/decisoes.md, D9)
+
+# o que muda em cada modelo da familia A
+MODELOS_A = {
+    "A-M1": {"preproc": None, "aumentacao": False},
+}
+
 # o que muda em cada modelo da familia B. M2 a M5 entram aqui quando
 # o pre-processamento e as perturbacoes existirem
 MODELOS_B = {

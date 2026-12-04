@@ -25,3 +25,6 @@ referencias/
 
 # Testes de ambiente
 resultados/teste_*/
+
+# Features da familia A
+cache/

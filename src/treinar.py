@@ -1,15 +1,44 @@
-# Treina um modelo da familia B com a receita congelada (notas/decisoes.md, D3, D7 e D8).
+# Treina um modelo da familia A ou da familia B.
 # Uso: python src/treinar.py <modelo> <seed>, por exemplo python src/treinar.py B-M1 43
-# Salva os pesos em modelos/<modelo>_seed<n>.pt e a curva em resultados/<modelo>/seed<n>/.
+#   familia A: regressao logistica com o C escolhido (notas/decisoes.md, D1 e D9), sobre as
+#   features do cache (python src/features.py). Salva modelos/<modelo>_seed<n>.joblib
+#   familia B: receita congelada (D3, D7 e D8), na GPU. Salva modelos/<modelo>_seed<n>.pt
+# O tempo de treino (familia A) ou a curva (familia B) vai para resultados/<modelo>/seed<n>/.
 
 import sys
 
+import joblib
+import pandas as pd
+
 from cnn import PatchDataset, escolher_device, salvar_pesos, treinar
-from config import ARQUITETURA, MODELOS_B, PASTA_MODELOS, PASTA_RESULTADOS, TAXA
+from config import (ARQUITETURA, C_LOGISTICA, MODELOS_A, MODELOS_B, PASTA_MODELOS,
+                    PASTA_RESULTADOS, TAXA)
 from dados import ler_manifesto, ler_rotulos
+from features import carregar_features, treinar_classificador
 
 
-def montar_dados(modelo):
+def treinar_familia_a(modelo, seed, pasta):
+    # por enquanto so o A-M1, com as features das imagens limpas
+    if MODELOS_A[modelo]["preproc"] is not None or MODELOS_A[modelo]["aumentacao"]:
+        sys.exit(f"{modelo} ainda nao esta implementado")
+    arquivo = PASTA_MODELOS / f"{modelo}_seed{seed}.joblib"
+    if arquivo.exists():
+        sys.exit(f"{arquivo.name} ja existe. Para treinar de novo, guarde o arquivo antigo com outro nome")
+    X = carregar_features("treino")
+    y = ler_rotulos(ler_manifesto("train.csv")["image_id"])
+
+    print(f"== {modelo}, seed {seed}: regressao logistica, C = {C_LOGISTICA:g}", flush=True)
+    classificador, segundos, n = treinar_classificador(C_LOGISTICA, X, y, seed)
+
+    pasta.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame([{"C": C_LOGISTICA, "iteracoes": n, "segundos_treino": segundos}]).to_csv(
+        pasta / "treino.csv", index=False)
+    PASTA_MODELOS.mkdir(exist_ok=True)
+    joblib.dump(classificador, arquivo)
+    print(f"treino em {segundos:.1f} s ({n} iteracoes), modelo em modelos/{arquivo.name}")
+
+
+def montar_dados_b(modelo):
     # por enquanto so o B-M1, com imagens limpas. O pre-processamento (M2) e os
     # defeitos sorteados no treino (M3 a M5) entram aqui quando existirem
     if MODELOS_B[modelo]["preproc"] is not None or MODELOS_B[modelo]["aumentacao"]:
@@ -21,10 +50,7 @@ def montar_dados(modelo):
     return treino, validacao
 
 
-def main():
-    if len(sys.argv) != 3 or sys.argv[1] not in MODELOS_B or not sys.argv[2].isdigit():
-        sys.exit(f"uso: python src/treinar.py <modelo> <seed>, com o modelo entre {list(MODELOS_B)}")
-    modelo, seed = sys.argv[1], int(sys.argv[2])
+def treinar_familia_b(modelo, seed, pasta):
     pesos = PASTA_MODELOS / f"{modelo}_seed{seed}.pt"
     if pesos.exists():
         sys.exit(f"{pesos.name} ja existe. Para treinar de novo, guarde o arquivo antigo com outro nome")
@@ -32,16 +58,27 @@ def main():
     if device.type != "cuda":
         sys.exit("o treino da familia B usa a GPU, e nenhuma foi encontrada")
 
-    treino, validacao = montar_dados(modelo)
+    treino, validacao = montar_dados_b(modelo)
     print(f"== {modelo}, seed {seed}: {ARQUITETURA}, taxa {TAXA:g}", flush=True)
     rede, curva = treinar(ARQUITETURA, TAXA, seed, treino, validacao, device)
 
     # a curva vai antes dos pesos, porque o .pt marca o treino como pronto
-    pasta = PASTA_RESULTADOS / modelo / f"seed{seed}"
     pasta.mkdir(parents=True, exist_ok=True)
     curva.to_csv(pasta / "curva.csv", index=False)
     salvar_pesos(rede, pesos)
     print(f"treino em {curva['segundos'].sum() / 60:.1f} min, pesos em modelos/{pesos.name}")
+
+
+def main():
+    modelos = list(MODELOS_A) + list(MODELOS_B)
+    if len(sys.argv) != 3 or sys.argv[1] not in modelos or not sys.argv[2].isdigit():
+        sys.exit(f"uso: python src/treinar.py <modelo> <seed>, com o modelo entre {modelos}")
+    modelo, seed = sys.argv[1], int(sys.argv[2])
+    pasta = PASTA_RESULTADOS / modelo / f"seed{seed}"
+    if modelo in MODELOS_A:
+        treinar_familia_a(modelo, seed, pasta)
+    else:
+        treinar_familia_b(modelo, seed, pasta)
 
 
 if __name__ == "__main__":
