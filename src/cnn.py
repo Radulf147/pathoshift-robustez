@@ -145,9 +145,13 @@ def prever(modelo, lotes, device):
     return torch.cat(partes).numpy()
 
 
-def treinar(arquitetura, taxa, seed, treino, validacao, device, epocas=EPOCAS):
+def treinar(arquitetura, taxa, seed, treino, validacao, device, epocas=EPOCAS,
+            depois_da_epoca=None):
     # receita completa. Devolve o modelo da ultima epoca e a curva, com uma linha por epoca
     # a seed controla a camada final nova, a ordem dos lotes e os aumentos
+    # depois_da_epoca so e usado no treino de demonstracao (D17): e chamado com (epoca, modelo)
+    # antes do treino, com epoca 0, e no fim de cada epoca. Gravar os pesos nao sorteia nada,
+    # entao o treino fica igual
     fixar_seed(seed)
     lotes_treino = criar_loader(treino, LOTE, device, seed, embaralhar=True, workers=WORKERS)
     # a validacao e pequena e le sem workers, para sobrar RAM
@@ -157,6 +161,8 @@ def treinar(arquitetura, taxa, seed, treino, validacao, device, epocas=EPOCAS):
     # a taxa muda uma vez por epoca e desce em cosseno ate o fim do treino
     agenda = torch.optim.lr_scheduler.CosineAnnealingLR(otimizador, T_max=epocas)
     scaler = torch.amp.GradScaler(device.type, enabled=device.type == "cuda")
+    if depois_da_epoca is not None:
+        depois_da_epoca(0, modelo)
 
     curva = []
     for epoca in range(1, epocas + 1):
@@ -178,6 +184,8 @@ def treinar(arquitetura, taxa, seed, treino, validacao, device, epocas=EPOCAS):
         curva.append(linha)
         print(f"epoca {epoca}/{epocas}: perda {perda:.4f}, F1-macro {f1.mean():.4f}, "
               f"{segundos:.1f} s", flush=True)
+        if depois_da_epoca is not None:
+            depois_da_epoca(epoca, modelo)
     return modelo, pd.DataFrame(curva)
 
 

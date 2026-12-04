@@ -175,14 +175,16 @@ pathoshift-crc/
 │   └── checar_dados.py
 ├── notebooks/
 │   ├── 01_analise_inicial.ipynb
-│   └── 02_resultados.ipynb
+│   ├── 02_resultados.ipynb
+│   └── 03_visualizacoes.ipynb
 ├── notas/           arquitetura.md, planejamento.md e figuras/
-├── modelos/         fora do git
+├── modelos/         fora do git, com modelos/demo/ do treino de demonstração (D17)
 ├── cache/           fora do git
 ├── resultados/
 ├── relatorio/
 ├── README.md
-└── requirements.txt
+├── requirements.txt
+└── requirements-extras.txt   só para as visualizações da apresentação (D17)
 ```
 
 | Arquivo | O que faz | Entrada | Saída |
@@ -208,6 +210,9 @@ pathoshift-crc/
 | checar_dados.py | Já existe. Confere manifestos, caminhos e uma amostra de imagens | Manifestos | resultados/checagem_dados.txt |
 | 01_analise_inicial.ipynb | Classes, exemplos, cor e foco | Dados | Figuras |
 | 02_resultados.ipynb | Lê os resultados e monta as tabelas e figuras do relatório, como recomenda o EA16: não treina nem prevê nada. Nas figuras de imagens, mostra cada imagem com o preparar_imagem, como o modelo viu | resultados/, manifestos e as imagens das figuras | 2 tabelas e 7 figuras em resultados/figuras/ |
+| visualizacoes.py | Só para a apresentação (D17): penúltima camada (1.280 valores), Grad-CAM na última camada convolucional com ganchos do PyTorch, rede com os pesos embaralhados para o teste de sanidade e ativações de alguns blocos. Usa o mesmo PatchDataset da predição | Pesos já treinados e imagens | Arrays |
+| treino_demo.py | Só para a apresentação (D17): treina de novo o B-M1 seed 42 com a mesma receita, grava os pesos antes do treino e no fim de cada época, e compara com o treino original. Não entra nos resultados | Nada | modelos/demo/ |
+| 03_visualizacoes.ipynb | Só para a apresentação (D17): UMAP da penúltima camada, Grad-CAM, ativações e a animação do treino de demonstração | Pesos, manifestos e modelos/demo/ | resultados/figuras/apresentacao/ |
 
 No Windows, o Dataset e o laço de treino ficam em arquivos .py, e os scripts têm `if __name__ == "__main__":`. Com `num_workers` maior que 0, o PyTorch não consegue usar classes definidas dentro de um notebook.
 
@@ -235,7 +240,7 @@ O que vai e o que não vai para o git, lembrando que o repositório é público:
 
 Nada do material do professor vai para o repositório: kit, manifestos, enunciado e slides ficam fora.
 
-Ambiente: Python 3.12, Node 18 ou superior para o avaliador, e as versões fixadas no requirements.txt (entre elas numpy 2.5.5, pandas 3.1.1, pillow 13.0.0, opencv-python 5.1.0.95, scikit-image 0.26.0, scikit-learn 1.9.1, torch e torchvision). O treino da família B usa a versão do PyTorch com CUDA no notebook do Raul. Para reproduzir a inferência, basta a versão só de CPU, e o README traz as duas instruções. Os resultados finais saem do notebook do Raul, cujo hardware vai no README e no relatório (EA12).
+Ambiente: Python 3.12, Node 18 ou superior para o avaliador, e as versões fixadas no requirements.txt (entre elas numpy 2.5.5, pandas 3.1.1, pillow 13.0.0, opencv-python 5.1.0.95, scikit-image 0.26.0, scikit-learn 1.9.1, torch e torchvision). O treino da família B usa a versão do PyTorch com CUDA no notebook do Raul. As visualizações da apresentação (D17) usam também umap-learn e plotly, no requirements-extras.txt, fora da instalação mínima. Para reproduzir a inferência, basta a versão só de CPU, e o README traz as duas instruções. Os resultados finais saem do notebook do Raul, cujo hardware vai no README e no relatório (EA12).
 
 ## 9. Regras anti-vazamento
 

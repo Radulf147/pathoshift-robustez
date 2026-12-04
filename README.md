@@ -49,4 +49,6 @@ pip install -r requirements.txt
 
 O pip aceita as versões 2.15.0+cpu e 2.15.0+cu132 como 2.15.0 e não troca o torch no segundo comando. Usamos o cu132 porque o driver do nosso notebook vai até o CUDA 13.3. Para ver o limite do seu driver, rode `nvidia-smi`.
 
+O notebook 03, só com as visualizações da apresentação, precisa também de `pip install -r requirements-extras.txt`. O resto do trabalho não usa esses pacotes.
+
 Coloque o pacote de dados da disciplina em `data/`.

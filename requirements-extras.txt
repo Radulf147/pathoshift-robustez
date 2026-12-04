@@ -1,0 +1,4 @@
+# Só para as visualizações da apresentação (notas/decisoes.md, D17).
+# Instale depois do requirements.txt: pip install -r requirements-extras.txt
+umap-learn==0.6.0
+plotly==7.2.0
