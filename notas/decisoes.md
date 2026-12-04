@@ -124,3 +124,6 @@ Nenhuma decisão usa o robustness.csv.
   3. B pode piorar BACK e ADI, que são quase uniformes e perdem o brilho absoluto.
   4. O efeito de A no desfoque é incerto: pode ajudar, por aproximar as imagens do treino das desfocadas, ou atrapalhar, por somar perda de detalhe.
   5. O pré-processamento ajuda mais a família A do que a B (H4 do planejamento).
+- Resultados (etapa 1.7, 04/12/2026; números em resultados/comparacao_M2_A.md e resultados/comparacao_M2_B.md, família B com a média das 3 seeds):
+  - H4 do planejamento (hipótese 5 acima): não se confirma nem se refuta, porque depende da medida. Em pontos, o pré-processamento ajuda mais a família A: a queda média diminuiu 16,38 pontos no A-M2ab e 7,47 no B-M2ab, e 11,24 no A-M2a e 7,43 no B-M2a. Em proporção da queda do M1, ajuda mais a B: 55% no A-M2ab e 62% no B-M2ab, e 38% no A-M2a e 61% no B-M2a. A medida não foi fixada antes. As duas vão para o relatório.
+  - No M2b, as duas medidas favorecem a família B: a queda diminuiu 4,45 pontos (15%) no A-M2b e 5,03 (42%) no B-M2b.
