@@ -157,3 +157,22 @@ Nenhuma decisão usa o robustness.csv.
   1. O A-M5 recupera parte do F1 limpo perdido pelo A-M4, porque passa a ver todas as imagens limpas, mantendo a robustez.
   2. O B-M5 fica empatado com o B-M4, porque no B-M4 cada imagem já aparece limpa e com defeito ao longo das épocas.
 - Limitação: o M5 difere do M4 em duas coisas, o número de imagens e a proporção de defeito (exatamente metade, contra cerca de metade). A comparação não separa as duas.
+- Resultados (etapa 3.1, 04/12/2026; números em resultados/bootstrap_M5.md):
+  - H1 se confirma: o A-M5 recupera 0,99 ponto no limpo contra o A-M4, [+0,34; +1,69], e melhora 0,68 na estressada, [+0,38; +0,98].
+  - H2 se refuta na estressada: o B-M5 é melhor que o B-M4 por +0,38, [+0,18; +0,58], com as três seeds positivas, mas a seed 44 dá só +0,06. No limpo, empate.
+
+## D15. Modelo final
+
+- Data: 04/12/2026, antes de qualquer uso do robustness.csv.
+- Decisão: B-M3, pela regra do D11.
+- Aplicação: elegíveis A-M1, A-M2a e todos os da família B (A-M2b, A-M2ab, A-M3, A-M4 e A-M5 perdem mais de 1 ponto no limpo contra o A-M1, de forma consistente). Maior F1 estressado médio: B-M5 (0,9860), seguido do B-M3 (0,9845). Supera o A-M1: B-M3 contra A-M1, +40,02 [+39,10; +40,95], consistente.
+- Empate entre B-M5 e B-M3: a diferença na estressada é +0,23 ponto, intervalo [+0,08; +0,39] com a seed 42, mas as seeds dão +0,23, +0,26 e -0,04. A regra define empate pelo intervalo, e a seção 5 do planejamento só trata como consistente na família B uma diferença em que o intervalo não contém zero e as três seeds concordam. As duas leituras escolhem modelos diferentes. Adotamos a da seção 5, que já tinha sido usada no D13 ("seeds em direções diferentes"), porque o intervalo mede só a variação entre imagens e não entre treinos, e a vantagem média do B-M5 (0,15 ponto) é menor que o desvio entre as seeds dele (0,16). Com empate, fica o mais simples: B-M3, só aumentação e 9.000 imagens.
+- Ressalva: a leitura que escolheria o B-M5 deixaria o pré-processamento do grupo no modelo final, o que seria conveniente para o trabalho; por isso registramos as duas leituras.
+- Consequência: o modelo final não usa o pré-processamento do D10. As técnicas continuam como resultado da comparação controlada.
+- Limitação: a escolha usou a validação estressada, cujas intensidades estão dentro das faixas da aumentação (D12), o que favorece M3, M4 e M5. A robustez oficial é a checagem independente.
+- CSVs de entrega: B-M3 seed 42, gerados em CPU.
+
+## D16. Modelos rodados na robustez oficial
+
+- Data: 04/12/2026, antes de qualquer uso do robustness.csv.
+- Decisão: todos os modelos prontos no congelamento, uma vez cada, só para relatar: A-M1, A-M2a, A-M2b, A-M2ab, A-M3, A-M4, A-M5 (seed 42) e B-M1, B-M2a, B-M2b, B-M2ab, B-M3, B-M4, B-M5 (seeds 42, 43 e 44). Nenhum resultado da robustez muda modelo, parâmetro ou escolha.
