@@ -1,0 +1,73 @@
+descricao,classe,conjunto,valor
+média do canal R (0 a 255),ADI,treino,236.2
+desvio do canal R entre as imagens da classe (0 a 255),ADI,treino,6.3
+média do canal G (0 a 255),ADI,treino,230.9
+desvio do canal G entre as imagens da classe (0 a 255),ADI,treino,10.4
+média do canal B (0 a 255),ADI,treino,235.6
+desvio do canal B entre as imagens da classe (0 a 255),ADI,treino,7.3
+mediana da variância do laplaciano,ADI,treino,165
+mediana da variância do laplaciano,ADI,validação,167
+média do canal R (0 a 255),BACK,treino,239.4
+desvio do canal R entre as imagens da classe (0 a 255),BACK,treino,8.4
+média do canal G (0 a 255),BACK,treino,239.1
+desvio do canal G entre as imagens da classe (0 a 255),BACK,treino,8.8
+média do canal B (0 a 255),BACK,treino,239.4
+desvio do canal B entre as imagens da classe (0 a 255),BACK,treino,8.4
+mediana da variância do laplaciano,BACK,treino,4
+mediana da variância do laplaciano,BACK,validação,3
+média do canal R (0 a 255),DEB,treino,185.3
+desvio do canal R entre as imagens da classe (0 a 255),DEB,treino,25.5
+média do canal G (0 a 255),DEB,treino,117.4
+desvio do canal G entre as imagens da classe (0 a 255),DEB,treino,37.1
+média do canal B (0 a 255),DEB,treino,156.9
+desvio do canal B entre as imagens da classe (0 a 255),DEB,treino,35.7
+mediana da variância do laplaciano,DEB,treino,877
+mediana da variância do laplaciano,DEB,validação,876
+média do canal R (0 a 255),LYM,treino,109.3
+desvio do canal R entre as imagens da classe (0 a 255),LYM,treino,27.2
+média do canal G (0 a 255),LYM,treino,72.7
+desvio do canal G entre as imagens da classe (0 a 255),LYM,treino,28.5
+média do canal B (0 a 255),LYM,treino,110.2
+desvio do canal B entre as imagens da classe (0 a 255),LYM,treino,28.0
+mediana da variância do laplaciano,LYM,treino,860
+mediana da variância do laplaciano,LYM,validação,844
+média do canal R (0 a 255),MUC,treino,201.3
+desvio do canal R entre as imagens da classe (0 a 255),MUC,treino,16.0
+média do canal G (0 a 255),MUC,treino,170.6
+desvio do canal G entre as imagens da classe (0 a 255),MUC,treino,26.9
+média do canal B (0 a 255),MUC,treino,198.6
+desvio do canal B entre as imagens da classe (0 a 255),MUC,treino,19.6
+mediana da variância do laplaciano,MUC,treino,474
+mediana da variância do laplaciano,MUC,validação,482
+média do canal R (0 a 255),MUS,treino,204.2
+desvio do canal R entre as imagens da classe (0 a 255),MUS,treino,18.5
+média do canal G (0 a 255),MUS,treino,138.6
+desvio do canal G entre as imagens da classe (0 a 255),MUS,treino,38.2
+média do canal B (0 a 255),MUS,treino,179.1
+desvio do canal B entre as imagens da classe (0 a 255),MUS,treino,39.4
+mediana da variância do laplaciano,MUS,treino,605
+mediana da variância do laplaciano,MUS,validação,633
+média do canal R (0 a 255),NORM,treino,161.4
+desvio do canal R entre as imagens da classe (0 a 255),NORM,treino,36.6
+média do canal G (0 a 255),NORM,treino,120.3
+desvio do canal G entre as imagens da classe (0 a 255),NORM,treino,46.6
+média do canal B (0 a 255),NORM,treino,158.6
+desvio do canal B entre as imagens da classe (0 a 255),NORM,treino,44.3
+mediana da variância do laplaciano,NORM,treino,746
+mediana da variância do laplaciano,NORM,validação,707
+média do canal R (0 a 255),STR,treino,194.4
+desvio do canal R entre as imagens da classe (0 a 255),STR,treino,19.1
+média do canal G (0 a 255),STR,treino,140.8
+desvio do canal G entre as imagens da classe (0 a 255),STR,treino,35.2
+média do canal B (0 a 255),STR,treino,175.9
+desvio do canal B entre as imagens da classe (0 a 255),STR,treino,32.7
+mediana da variância do laplaciano,STR,treino,860
+mediana da variância do laplaciano,STR,validação,891
+média do canal R (0 a 255),TUM,treino,164.2
+desvio do canal R entre as imagens da classe (0 a 255),TUM,treino,34.4
+média do canal G (0 a 255),TUM,treino,119.9
+desvio do canal G entre as imagens da classe (0 a 255),TUM,treino,40.7
+média do canal B (0 a 255),TUM,treino,163.9
+desvio do canal B entre as imagens da classe (0 a 255),TUM,treino,38.3
+mediana da variância do laplaciano,TUM,treino,1275
+mediana da variância do laplaciano,TUM,validação,1290
