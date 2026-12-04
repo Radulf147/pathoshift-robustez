@@ -147,3 +147,13 @@ Nenhuma decisão usa o robustness.csv.
 - Data: 04/12/2026, antes de rodar o M3 e o M4.
 - Família A: A-M2ab, que é melhor que o A-M2a de forma consistente (+3,49 pontos, [+2,70; +4,32]).
 - Família B: B-M2a, porque o B-M2ab empata com ele (-0,21, [-0,49; +0,07], seeds em direções diferentes), e no empate fica o mais simples.
+
+## D14. Configuração do M5
+
+- Data: 04/12/2026, antes de rodar o M5.
+- Decisão: o M5 é o M4 com o dobro de imagens no treino: as 9.000 imagens limpas mais uma cópia de cada uma com defeito sorteado, 18.000 no total. Todas as cópias recebem defeito, com o tipo e a intensidade sorteados como no D12. Pré-processamento igual ao do M4 da família (D13): A-M2ab na família A e B-M2a na família B. Mesmo C = 10 na família A e mesma receita na família B (20 épocas, que agora têm o dobro de passos).
+- Família B: as cópias com defeito são sorteadas de novo a cada época, e as limpas ficam sempre limpas. Família A: um sorteio só, com seed 42.
+- Hipóteses, registradas antes de rodar:
+  1. O A-M5 recupera parte do F1 limpo perdido pelo A-M4, porque passa a ver todas as imagens limpas, mantendo a robustez.
+  2. O B-M5 fica empatado com o B-M4, porque no B-M4 cada imagem já aparece limpa e com defeito ao longo das épocas.
+- Limitação: o M5 difere do M4 em duas coisas, o número de imagens e a proporção de defeito (exatamente metade, contra cerca de metade). A comparação não separa as duas.
