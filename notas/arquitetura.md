@@ -213,6 +213,7 @@ pathoshift-crc/
 | visualizacoes.py | Só para a apresentação (D17): penúltima camada (1.280 valores), Grad-CAM na última camada convolucional com ganchos do PyTorch, rede com os pesos embaralhados para o teste de sanidade e ativações de alguns blocos. Usa o mesmo PatchDataset da predição | Pesos já treinados e imagens | Arrays |
 | treino_demo.py | Só para a apresentação (D17): treina de novo o B-M1 seed 42 com a mesma receita, grava os pesos antes do treino e no fim de cada época, e compara com o treino original. Não entra nos resultados | Nada | modelos/demo/ |
 | 03_visualizacoes.ipynb | Só para a apresentação (D17): UMAP da penúltima camada, Grad-CAM, ativações e a animação do treino de demonstração | Pesos, manifestos e modelos/demo/ | resultados/figuras/apresentacao/ |
+| conferir_relatorio.py | Confere se cada número de relatorio/relatorio.tex aparece em resultados/ ou em notas/decisoes.md. O que não bate é procurado nas outras notas, no código e nas saídas dos notebooks, só para mostrar de onde veio | relatorio.tex, resultados/ e notas/ | Lista na tela |
 
 No Windows, o Dataset e o laço de treino ficam em arquivos .py, e os scripts têm `if __name__ == "__main__":`. Com `num_workers` maior que 0, o PyTorch não consegue usar classes definidas dentro de um notebook.
 
