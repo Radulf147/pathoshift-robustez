@@ -116,12 +116,12 @@ Dentro de cada família, só o pré-processamento ou a aumentação mudam:
 
 \subsection{Aproveitamento da etapa inicial}
 
-Não houve entrega prévia nesta disciplina. A implementação aproveitou e adaptou código de projetos anteriores do grupo nas disciplinas de Machine Learning, Mineração de Dados e Redes Neurais, inclusive a base estrutural do classificador clássico e da CNN. Para o relatório, usamos como referência a estrutura de relatórios anteriores do curso e de Iniciação Científica.
+Não houve entrega prévia nesta disciplina. A implementação aproveitou e adaptou código de projetos anteriores do grupo nas disciplinas de Machine Learning, Mineração de Dados e Redes Neurais, inclusive a base estrutural do classificador clássico e da CNN. Para o relatório, usamos como referência a estrutura de relatórios anteriores do curso e de Iniciação Científica. São novos neste trabalho as perturbações, as técnicas A e B, a aumentação, a validação estressada e o bootstrap.
 
 \section{Protocolo}
 \label{sec:protocolo}
 
-O treino usa só o train.csv, e as escolhas usam a validação limpa e a estressada. A robustez oficial só foi usada depois do congelamento.
+O treino usa só o train.csv, e as escolhas usam a validação limpa e a estressada. A robustez oficial só foi usada depois do congelamento. Como as classes são balanceadas, o F1-macro fica perto da acurácia na validação limpa. Usamos o F1-macro porque ele dá o mesmo peso a cada classe, e o F1 por classe para ver onde o modelo erra (Tabela~\ref{tab:classes}).
 
 Validação estressada (D2). Como a robustez não pode guiar escolhas, aplicamos às 2.250 imagens da validação 4 defeitos em 3 intensidades, 12 condições, na direção da robustez e cercando os valores dela sem repeti-los: $(b, c)$ igual a (0,05; 1,05), (0,10; 1,15) e (0,20; 1,30); $q$ igual a 70, 50 e 20; $\sigma$ do desfoque igual a 0,6, 1,0 e 1,8; desvio do ruído igual a 5, 10 e 18. A medida é o F1-macro médio nas 12 condições.
 
@@ -267,7 +267,7 @@ Técnica B e ADI. No brilho e contraste forte, o B-M2b manda 208 das 250 imagens
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{erros_tecnica_b.png}
-\caption{Imagens de ADI no brilho e contraste forte. Em cima, como o B-M1 as recebe, com a classe prevista e a confiança; embaixo, como o B-M2b as recebe, depois do alongamento entre os percentis 1 e 99.}
+\caption{Imagens de ADI no brilho e contraste forte que o B-M1 acerta e o B-M2b manda para BACK, sorteadas com a seed 42. Em cima, acertos do B-M1, como ele as recebe, com a classe prevista e a confiança; embaixo, como o B-M2b as recebe, depois do alongamento entre os percentis 1 e 99.}
 \label{fig:tecnica_b}
 \end{figure}
 
@@ -277,7 +277,7 @@ Grad-CAM. Aplicamos o Grad-CAM~\cite{selvaraju2017} na última camada convolucio
 
 \begin{figure}[!t]
 \centering
-\includegraphics[width=\columnwidth]{gradcam.png}
+\includegraphics[width=0.9\columnwidth]{gradcam.png}
 \caption{Grad-CAM de três erros (linhas) e teste de sanidade. Colunas: a imagem como o modelo a recebe, o mapa do modelo e o mapa da rede com os pesos embaralhados, com a correlação de Spearman entre os dois mapas. Na linha do meio (0,61), o mapa não é interpretável.}
 \label{fig:gradcam}
 \end{figure}
@@ -295,7 +295,7 @@ Grad-CAM. Aplicamos o Grad-CAM~\cite{selvaraju2017} na última camada convolucio
 \item O tempo de inferência foi medido no nosso notebook, e não na máquina mínima do enunciado.
 \end{itemize}
 
-\section{AI-Assisted Engineering}
+\section{Engenharia Assistida por IA}
 
 Utilizamos exclusivamente o Claude (Anthropic) como ferramenta de apoio, pela interface web e pelo Claude Code no VS Code, que também escreveu e executou código, editou os arquivos do projeto e redigiu o texto deste relatório a partir das nossas instruções. Todo o planejamento experimental partiu de discussões prévias entre os integrantes do grupo; levamos nossas propostas ao Claude para estruturá-las formalmente e gerar críticas sobre os caminhos escolhidos. A partir dessas críticas e de análise própria, ajustamos etapas do plano e optamos por testar empiricamente diferentes metodologias e famílias de modelos em vez de aceitar sugestões da IA sem verificação. O desenvolvimento seguiu um ciclo contínuo de revisão crítica: cada trecho de código escrito, sugerido ou adaptado com auxílio da IA, incluindo a refatoração de algoritmos aproveitados de projetos anteriores do grupo em Machine Learning, Mineração de Dados e Redes Neurais (como a base da CNN e do classificador clássico), foi revisado por nós, e o texto do relatório, estruturado a partir de modelos de relatórios de Iniciação Científica e disciplinas anteriores, foi revisado por nós para eliminar imprecisões, alucinações ou termos artificiais. Toda a propriedade intelectual, formulação de hipóteses e tomada de decisão pertence integralmente ao grupo, com registro datado antes da visualização dos resultados em notas/decisoes.md. O único modelo externo são os pesos do ImageNet da EfficientNet-B0, do torchvision, executados localmente, e não usamos dados adicionais. Verificamos os resultados assim: todo CSV de predição da validação e da robustez passou pelo avaliador oficial da disciplina, e as métricas calculadas em Python, usadas também na estressada, foram conferidas com ele; as perturbações e o pré-processamento têm testes próprios; um novo treino do B-M1 com a mesma seed reproduziu o original bit a bit; as comparações usam bootstrap e três seeds; e um script confere os números deste texto contra os arquivos de resultados e o registro de decisões.
 
