@@ -92,3 +92,20 @@ Nenhuma decisão usa o robustness.csv.
 - Por que a regra não decidiu: as duas taxas da EfficientNet-B0 terminaram com o mesmo F1-macro, 0,9898.
 - Opções consideradas: 1e-4, a taxa mais conservadora, e 3e-4, que tem média 0,13 ponto maior nas últimas 5 épocas.
 - Motivo: 0,13 ponto é ruído, do tamanho da oscilação entre épocas. A taxa menor mexe menos nos filtros aprendidos no ImageNet, e um ajuste fino mais agressivo tende a piorar o desempenho em imagens diferentes das do treino, que é o tema do trabalho. A decisão não usa nenhum dado com defeito.
+
+## D9. Força da regularização da família A: C = 10
+
+- Data: 03/12/2026.
+- Decisão: C = 10 na regressão logística de todos os modelos da família A.
+- Opções consideradas: 0,1, 1 e 10, a grade fixada em D1.
+- Evidência (A-M1, 64 features padronizadas com o treino, validação limpa, resultados/A-M1_escolha/):
+
+| C | F1-macro | Iterações até convergir |
+|---|---|---|
+| 0,1 | 0,8426 | 148 |
+| 1 | 0,8686 | 217 |
+| 10 | 0,8833 | 419 |
+
+- Como a regra foi aplicada: fica o maior F1-macro na validação limpa, o de C = 10, 1,47 ponto acima de C = 1. A validação estressada não entrou na escolha.
+- Consequência: o melhor valor ficou na ponta da grade, então um C maior talvez desse um pouco mais. Não testamos, porque a grade foi fixada antes (D1) e o A-M1 é o baseline simples, não o modelo que estamos otimizando.
+- Observação: o treino e a predição usam 1 thread do BLAS. Com as 12 threads padrão, o treino ficou até 60 vezes mais lento neste notebook, e o número de threads mudava um pouco o modelo (com C = 10, 0,8842 com 12 threads e 0,8833 com 1). A escolha seria a mesma nos dois casos.
