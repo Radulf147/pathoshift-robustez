@@ -43,19 +43,22 @@ def aumentar(x):
 class PatchDataset(Dataset):
     # rotulos vem de ler_rotulos (labels.csv). Na predicao nao precisa deles
     # defeitos, quando vem, tem um (tipo, parametros, seed) por imagem
-    def __init__(self, caminhos, rotulos=None, treino=False, defeitos=None):
+    # preproc e o pre-processamento do modelo (None, "a", "b" ou "ab"), igual para todas
+    def __init__(self, caminhos, rotulos=None, treino=False, defeitos=None, preproc=None):
         self.caminhos = list(caminhos)
         self.rotulos = rotulos
         self.treino = treino
         self.defeitos = defeitos
+        self.preproc = preproc
 
     def __len__(self):
         return len(self.caminhos)
 
     def __getitem__(self, i):
         defeito = None if self.defeitos is None else self.defeitos[i]
-        # o defeito entra na imagem uint8, antes da normalizacao do ImageNet
-        imagem = preparar_imagem(abrir_imagem(self.caminhos[i]), defeito)
+        # o defeito e o pre-processamento entram na imagem uint8, antes da normalizacao
+        # do ImageNet
+        imagem = preparar_imagem(abrir_imagem(self.caminhos[i]), defeito, self.preproc)
         x = torch.from_numpy(imagem).permute(2, 0, 1)
         if self.treino:
             x = aumentar(x)

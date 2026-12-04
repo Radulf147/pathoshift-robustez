@@ -1,10 +1,13 @@
 # Familia A: 64 features por imagem (notas/arquitetura.md, secao 6), o calculo em lote com
 # cache e o classificador.
-# Uso: python src/features.py
+# Uso: python src/features.py [modelo], por exemplo python src/features.py A-M2a (sem o
+# modelo, A-M1)
 #   calcula as features do treino, da validacao limpa e das 27.000 linhas da validacao
-#   estressada, grava em cache/features/ e mede o tempo. Sempre calcula tudo de novo.
+#   estressada, com o pre-processamento do modelo, grava em cache/features/ e mede o tempo.
+#   Sempre calcula tudo de novo.
 # Os outros scripts so leem o cache. Nenhuma imagem e gravada em disco.
 
+import sys
 import time
 
 import cv2
@@ -15,7 +18,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from threadpoolctl import threadpool_limits
 
-from config import MAX_ITER, PASTA_DERIVADOS, PASTA_RESULTADOS, RAIZ, SEED
+from config import MAX_ITER, MODELOS_A, PASTA_DERIVADOS, PASTA_RESULTADOS, RAIZ, SEED
 from dados import abrir_imagem, ler_manifesto
 from preprocessamento import preparar_imagem
 
@@ -107,10 +110,16 @@ def calcular_estressado(lista, preproc=None):
     return np.array(linhas)
 
 
-def carregar_features(conjunto):
+def arquivo_cache(conjunto, preproc):
+    # sem pre-processamento, treino.npy; com o pre-processamento a, treino_a.npy
+    sufixo = "" if preproc is None else f"_{preproc}"
+    return PASTA_CACHE / f"{conjunto}{sufixo}.npy"
+
+
+def carregar_features(conjunto, preproc=None):
     # conjunto: treino, validacao ou val_estressada. As linhas seguem a ordem do manifesto
     # ou da lista da validacao estressada
-    arquivo = PASTA_CACHE / f"{conjunto}.npy"
+    arquivo = arquivo_cache(conjunto, preproc)
     if not arquivo.exists():
         raise FileNotFoundError(f"{arquivo.name} nao esta no cache. Rode python src/features.py")
     return np.load(arquivo)
@@ -147,24 +156,32 @@ def probabilidades(classificador, X):
 
 
 def main():
+    modelo = sys.argv[1] if len(sys.argv) > 1 else "A-M1"
+    if len(sys.argv) > 2 or modelo not in MODELOS_A:
+        sys.exit(f"uso: python src/features.py [modelo], com o modelo entre {list(MODELOS_A)}")
+    if MODELOS_A[modelo]["aumentacao"]:
+        sys.exit(f"{modelo} ainda nao esta implementado")
+    preproc = MODELOS_A[modelo]["preproc"]
     PASTA_CACHE.mkdir(parents=True, exist_ok=True)
-    conjuntos = [
-        ("treino", lambda: calcular_limpo(ler_manifesto("train.csv")["image_path"])),
-        ("validacao", lambda: calcular_limpo(ler_manifesto("validation.csv")["image_path"])),
-        ("val_estressada", lambda: calcular_estressado(
-            pd.read_csv(PASTA_DERIVADOS / "val_estressada.csv"))),
-    ]
+    print(f"== {modelo}, pre-processamento {preproc}", flush=True)
+
     tempos = []
-    for nome, calcular in conjuntos:
+    for nome in ["treino", "validacao", "val_estressada"]:
         inicio = time.perf_counter()
-        X = calcular()
+        if nome == "treino":
+            X = calcular_limpo(ler_manifesto("train.csv")["image_path"], preproc)
+        elif nome == "validacao":
+            X = calcular_limpo(ler_manifesto("validation.csv")["image_path"], preproc)
+        else:
+            X = calcular_estressado(pd.read_csv(PASTA_DERIVADOS / "val_estressada.csv"), preproc)
         segundos = time.perf_counter() - inicio
-        np.save(PASTA_CACHE / f"{nome}.npy", X)
+        np.save(arquivo_cache(nome, preproc), X)
         tempos.append({"conjunto": nome, "imagens": len(X), "segundos": segundos,
                        "ms_por_imagem": 1000 * segundos / len(X)})
         print(f"{nome}: {X.shape[0]} imagens x {X.shape[1]} features em {segundos:.1f} s", flush=True)
-    # o tempo conta a leitura das imagens, os defeitos e as features, num so processo
-    pasta = PASTA_RESULTADOS / "A-M1"
+    # o tempo conta a leitura das imagens, os defeitos, o pre-processamento e as features,
+    # num so processo
+    pasta = PASTA_RESULTADOS / modelo
     pasta.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(tempos).to_csv(pasta / "tempo_features.csv", index=False)
 

@@ -33,6 +33,10 @@ WORKERS = 2  # os aumentos dependem deste numero, entao ele fica igual em todos 
 ARQUITETURA = "efficientnet_b0"
 TAXA = 1e-4
 
+# pre-processamento do M2 (notas/decisoes.md, D10). Fixos, sem ajuste depois de ver resultado
+SIGMA_A = 0.8  # tecnica A: filtro gaussiano
+PERCENTIS_B = [1, 99]  # tecnica B: alongamento linear entre esses percentis
+
 # familia A: regressao logistica multinomial (notas/decisoes.md, D1)
 VALORES_C = [0.1, 1, 10]  # candidatos, escolhidos na validacao limpa
 MAX_ITER = 5000  # alto o bastante para o lbfgs convergir. O treino confere
@@ -41,10 +45,15 @@ C_LOGISTICA = 10  # escolhido na etapa 1.2 (notas/decisoes.md, D9)
 # o que muda em cada modelo da familia A
 MODELOS_A = {
     "A-M1": {"preproc": None, "aumentacao": False},
+    "A-M2a": {"preproc": "a", "aumentacao": False},
+    "A-M2b": {"preproc": "b", "aumentacao": False},
+    "A-M2ab": {"preproc": "ab", "aumentacao": False},
 }
 
-# o que muda em cada modelo da familia B. M2 a M5 entram aqui quando
-# o pre-processamento e as perturbacoes existirem
+# o que muda em cada modelo da familia B. M3 a M5 entram aqui quando a aumentacao existir
 MODELOS_B = {
     "B-M1": {"preproc": None, "aumentacao": False},
+    "B-M2a": {"preproc": "a", "aumentacao": False},
+    "B-M2b": {"preproc": "b", "aumentacao": False},
+    "B-M2ab": {"preproc": "ab", "aumentacao": False},
 }

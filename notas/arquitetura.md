@@ -67,7 +67,7 @@ Cada família tem as mesmas variantes. Dentro de uma família ficam iguais a rep
 | Modelo | Treino | Pré-processamento | Prioridade |
 |---|---|---|---|
 | M1 baseline | 9.000 imagens limpas | Nenhum. Só o "pré-processamento mínimo comum" do kit: conversão para float na família A e normalização do ImageNet na família B | 1, obrigatório |
-| M2 pré-processamento | 9.000 imagens limpas | Técnica A, técnica B ou as duas. A ablação gera três variantes: M2a, M2b e M2ab | 1, obrigatório |
+| M2 pré-processamento | 9.000 imagens limpas | Técnica A (filtro gaussiano com σ = 0,8), técnica B (alongamento linear entre os percentis 1 e 99) ou as duas, nessa ordem (decidido, D10). A ablação gera três variantes: M2a, M2b e M2ab | 1, obrigatório |
 | M3 aumentação | 9.000 imagens. Cada uma tem 50% de chance de receber um defeito sorteado (a confirmar, EA7) | Nenhum | 2 |
 | M4 pré-processamento e aumentação | A aumentação do M3 | A variante do M2 da mesma família com maior F1-macro médio na validação estressada (a confirmar, EA7) | 2 |
 | M5 pré-processamento, aumentação e dobro de dados | 18.000 imagens: as 9.000 limpas e uma cópia de cada com defeito sorteado | A mesma do M4 | 3 |
@@ -192,14 +192,16 @@ pathoshift-crc/
 | perturbacoes.py | Os 4 defeitos e aplicar(imagem, tipo, parametros, seed), com os parâmetros no formato do manifesto | Imagem uint8 e parâmetros | Imagem uint8 |
 | testar_perturbacoes.py | Testes simples das perturbações: determinismo, identidade e formato da saída | Algumas imagens da validação | Mensagens de ok |
 | figura_perturbacoes.py | Três imagens da validação com os quatro defeitos nos parâmetros da robustez | validation.csv | resultados/figuras/exemplos_perturbacoes.png |
-| preprocessamento.py | As técnicas A e B e preparar_imagem(img, defeito, preproc) | Imagem uint8 | Imagem uint8 |
+| preprocessamento.py | As técnicas A e B e preparar_imagem(img, defeito, preproc). O alongamento é aplicado como tabela de 256 níveis, com o mesmo resultado da conta pixel a pixel | Imagem uint8 | Imagem uint8 |
+| testar_preprocessamento.py | Testes simples do pré-processamento: formato da saída, determinismo, ordem das etapas e imagens de uma cor só | Algumas imagens da validação | Mensagens de ok |
 | features.py | Família A: extrair_features(img), o cálculo em lote com cache e o classificador (padronização e regressão logística) | Imagem | Vetor de números |
 | escolher_c.py | Treina a regressão logística do A-M1 com C = 0,1, 1 e 10 e junta o F1 na validação limpa. Não escolhe nada | Features do cache | resultados/A-M1_escolha/ |
 | cnn.py | Família B: Dataset do PyTorch, criação da CNN, laço de treino com precisão mista e predição | Imagens e configuração | Pesos e probabilidades |
 | gerar_val_estressada.py | Escreve a lista da validação estressada | validation.csv e config.py | data/derivados/val_estressada.csv |
 | treinar.py | Treina um modelo de qualquer família e mede o tempo de treino | Família, modelo e seed | Pesos em modelos/ e tempo |
 | prever.py | Prevê um conjunto e escreve o CSV no formato do contrato. Roda em CPU quando não há GPU | Modelo e manifesto | predictions_*.csv |
-| avaliar.py | Chama o avaliador oficial. Calcula métricas e bootstrap em Python na validação estressada e confere as métricas em Python contra o avaliador na validação limpa | Predições | metricas_*.json, metricas_val_estressada.csv e resumo_val_estressada.md |
+| rodar_treinos.py | Roda em sequência o treino, a validação limpa e a estressada de vários modelos da família B nas 3 seeds, retomando de onde parou, e junta os resumos | Modelos | Os arquivos de treinar.py, prever.py e avaliar.py |
+| avaliar.py | Chama o avaliador oficial. Calcula métricas e bootstrap em Python na validação estressada e confere as métricas em Python contra o avaliador na validação limpa. Monta a tabela do M1 contra as variantes do M2 em cada família | Predições | metricas_*.json, metricas_val_estressada.csv, resumo_val_estressada.md e comparacao_M2_<família>.md |
 | checar_dados.py | Já existe. Confere manifestos, caminhos e uma amostra de imagens | Manifestos | resultados/checagem_dados.txt |
 | 01_analise_inicial.ipynb | Classes, exemplos, cor e foco | Dados | Figuras |
 | 02_resultados.ipynb | Lê os resultados e monta as tabelas e figuras do relatório. Os scripts fazem o trabalho pesado (a confirmar, EA16) | resultados/ | Figuras e tabelas |

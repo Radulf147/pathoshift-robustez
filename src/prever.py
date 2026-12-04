@@ -33,7 +33,8 @@ def probabilidades_a(modelo, seed, conjunto):
     # as linhas do cache seguem a ordem do manifesto ou da lista da validacao estressada
     # as colunas do predict_proba seguem as classes 0 a 8, a ordem de CLASSES
     classificador = joblib.load(PASTA_MODELOS / f"{modelo}_seed{seed}.joblib")
-    return probabilidades(classificador, carregar_features(conjunto))
+    X = carregar_features(conjunto, MODELOS_A[modelo]["preproc"])
+    return probabilidades(classificador, X)
 
 
 def probabilidades_b(modelo, seed, caminhos, defeitos=None):
@@ -44,8 +45,8 @@ def probabilidades_b(modelo, seed, caminhos, defeitos=None):
     rede = carregar_modelo(ARQUITETURA, PASTA_MODELOS / f"{modelo}_seed{seed}.pt", device)
     # os defeitos dependem so da linha, entao os workers nao mudam o resultado
     workers = 0 if defeitos is None else WORKERS
-    lotes = criar_loader(PatchDataset(caminhos, defeitos=defeitos), LOTE, device, SEED,
-                         workers=workers)
+    dataset = PatchDataset(caminhos, defeitos=defeitos, preproc=MODELOS_B[modelo]["preproc"])
+    lotes = criar_loader(dataset, LOTE, device, SEED, workers=workers)
     return prever(rede, lotes, device)
 
 
@@ -95,13 +96,11 @@ def main():
         sys.exit(f"uso: python src/prever.py <modelo> <seed> [estressada], "
                  f"com o modelo entre {list(modelos)}")
     modelo, seed = argumentos[0], int(argumentos[1])
-    # o pre-processamento do M2 tambem vale na predicao e entra aqui quando existir
-    if modelos[modelo]["preproc"] is not None:
-        sys.exit(f"{modelo} ainda nao esta implementado")
     pasta = PASTA_RESULTADOS / modelo / f"seed{seed}"
-    nome = "predictions_val_estressada.csv" if estressada else "predictions_validation.csv"
+    # as metricas sao o ultimo arquivo gravado. Se elas existem, a predicao terminou
+    nome = "metricas_val_estressada.csv" if estressada else "metricas_validation.json"
     if (pasta / nome).exists():
-        sys.exit(f"{nome} ja existe em {pasta.name}. Guarde o antigo com outro nome")
+        sys.exit(f"{nome} ja existe em {modelo}/{pasta.name}. Guarde o antigo com outro nome")
 
     pasta.mkdir(parents=True, exist_ok=True)
     print(f"{modelo}, seed {seed}")

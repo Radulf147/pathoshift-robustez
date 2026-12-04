@@ -2,7 +2,8 @@
 # para a validacao estressada. O rotulo vem sempre do labels.csv.
 # Uso:
 #   python src/avaliar.py conferir <modelo> <seed>   compara Python e avaliador na validacao limpa
-#   python src/avaliar.py resumo <modelo>            junta a validacao estressada das 3 seeds
+#   python src/avaliar.py resumo <modelo>            junta a validacao estressada das seeds
+#   python src/avaliar.py comparar <familia>         compara o M1 e as variantes do M2 (A ou B)
 
 import json
 import subprocess
@@ -193,14 +194,68 @@ def resumo(modelo):
     print(f"resumo salvo em resultados/{modelo}/resumo_val_estressada.md")
 
 
+def comparar(familia):
+    # uma linha por modelo: F1 limpo, F1 medio estressado e queda media por tipo de defeito
+    # na familia B, media das 3 seeds com o desvio entre elas
+    seeds = [SEED] if familia == "A" else SEEDS_B
+    nomes = {"brightness_contrast": "Brilho e contraste", "jpeg": "JPEG",
+             "gaussian_blur": "Desfoque", "gaussian_noise": "Ruído"}
+    cabecalho = (["Modelo", "F1 limpo", "F1 estressado médio", "Queda média"]
+                 + [f"Queda {nomes[t].lower() if t != 'jpeg' else 'JPEG'}" for t in CONDICOES])
+    texto = [
+        f"# Família {familia}: M1 e variantes do M2",
+        "",
+        "Arquivo gerado por src/avaliar.py. F1-macro na validação limpa, média do F1-macro nas 12 "
+        "condições da validação estressada e queda média em pontos (1 ponto vale 0,01), no total "
+        "e por tipo de defeito (média das 3 intensidades). Pré-processamento do M2 em "
+        "notas/decisoes.md, D10.",
+        "",
+    ]
+    if len(seeds) > 1:
+        texto += [f"Média das seeds {', '.join(map(str, seeds[:-1]))} e {seeds[-1]}, com o "
+                  "desvio padrão amostral entre elas entre parênteses.", ""]
+    else:
+        texto += [f"Seed {seeds[0]}.", ""]
+    texto += [linha_tabela(cabecalho), "|---" * len(cabecalho) + "|"]
+
+    for modelo in [f"{familia}-M1", f"{familia}-M2a", f"{familia}-M2b", f"{familia}-M2ab"]:
+        pastas = [PASTA_RESULTADOS / modelo / f"seed{s}" for s in seeds]
+        if not all((p / "metricas_val_estressada.csv").exists() for p in pastas):
+            texto.append(linha_tabela([modelo, "ainda não medido"] + [""] * (len(cabecalho) - 2)))
+            continue
+        valores = []
+        for p in pastas:
+            t = pd.read_csv(p / "metricas_val_estressada.csv")
+            linha = [metricas_csv(p / "predictions_validation.csv")["f1_macro"],
+                     t["f1_macro"].mean(), t["queda"].mean() * 100]
+            linha += [t.loc[t["tipo"] == tipo, "queda"].mean() * 100 for tipo in CONDICOES]
+            valores.append(linha)
+        valores = np.array(valores)
+        celulas = []
+        for k in range(valores.shape[1]):
+            casas = 4 if k < 2 else 2
+            celula = numero(valores[:, k].mean(), casas)
+            if len(seeds) > 1:
+                celula += f" ({numero(valores[:, k].std(ddof=1), casas)})"
+            celulas.append(celula)
+        texto.append(linha_tabela([modelo] + celulas))
+    texto.append("")
+    arquivo = PASTA_RESULTADOS / f"comparacao_M2_{familia}.md"
+    arquivo.write_text("\n".join(texto), encoding="utf-8", newline="\n")
+    print("\n".join(texto))
+    print(f"comparacao salva em resultados/{arquivo.name}")
+
+
 def main():
     if len(sys.argv) == 4 and sys.argv[1] == "conferir" and sys.argv[3].isdigit():
         conferir(sys.argv[2], int(sys.argv[3]))
     elif len(sys.argv) == 3 and sys.argv[1] == "resumo":
         resumo(sys.argv[2])
+    elif len(sys.argv) == 3 and sys.argv[1] == "comparar" and sys.argv[2] in ("A", "B"):
+        comparar(sys.argv[2])
     else:
-        sys.exit("uso: python src/avaliar.py conferir <modelo> <seed> ou "
-                 "python src/avaliar.py resumo <modelo>")
+        sys.exit("uso: python src/avaliar.py conferir <modelo> <seed>, "
+                 "python src/avaliar.py resumo <modelo> ou python src/avaliar.py comparar <A ou B>")
 
 
 if __name__ == "__main__":

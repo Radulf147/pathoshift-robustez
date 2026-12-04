@@ -18,13 +18,14 @@ from features import carregar_features, treinar_classificador
 
 
 def treinar_familia_a(modelo, seed, pasta):
-    # por enquanto so o A-M1, com as features das imagens limpas
-    if MODELOS_A[modelo]["preproc"] is not None or MODELOS_A[modelo]["aumentacao"]:
+    # M1 e M2, com as features do cache feitas com o pre-processamento do modelo
+    # a aumentacao (M3 a M5) entra aqui quando existir
+    if MODELOS_A[modelo]["aumentacao"]:
         sys.exit(f"{modelo} ainda nao esta implementado")
     arquivo = PASTA_MODELOS / f"{modelo}_seed{seed}.joblib"
     if arquivo.exists():
         sys.exit(f"{arquivo.name} ja existe. Para treinar de novo, guarde o arquivo antigo com outro nome")
-    X = carregar_features("treino")
+    X = carregar_features("treino", MODELOS_A[modelo]["preproc"])
     y = ler_rotulos(ler_manifesto("train.csv")["image_id"])
 
     print(f"== {modelo}, seed {seed}: regressao logistica, C = {C_LOGISTICA:g}", flush=True)
@@ -39,14 +40,17 @@ def treinar_familia_a(modelo, seed, pasta):
 
 
 def montar_dados_b(modelo):
-    # por enquanto so o B-M1, com imagens limpas. O pre-processamento (M2) e os
-    # defeitos sorteados no treino (M3 a M5) entram aqui quando existirem
-    if MODELOS_B[modelo]["preproc"] is not None or MODELOS_B[modelo]["aumentacao"]:
+    # M1 e M2. O pre-processamento vale no treino e na validacao da curva
+    # os defeitos sorteados no treino (M3 a M5) entram aqui quando existirem
+    if MODELOS_B[modelo]["aumentacao"]:
         sys.exit(f"{modelo} ainda nao esta implementado")
+    preproc = MODELOS_B[modelo]["preproc"]
     tabela = ler_manifesto("train.csv")
-    treino = PatchDataset(tabela["image_path"], ler_rotulos(tabela["image_id"]), treino=True)
+    treino = PatchDataset(tabela["image_path"], ler_rotulos(tabela["image_id"]), treino=True,
+                          preproc=preproc)
     tabela = ler_manifesto("validation.csv")
-    validacao = PatchDataset(tabela["image_path"], ler_rotulos(tabela["image_id"]))
+    validacao = PatchDataset(tabela["image_path"], ler_rotulos(tabela["image_id"]),
+                             preproc=preproc)
     return treino, validacao
 
 
