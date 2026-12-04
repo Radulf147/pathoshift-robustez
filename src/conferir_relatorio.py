@@ -1,8 +1,9 @@
 # Confere os numeros do relatorio (relatorio/relatorio.tex): cada numero do texto tem que
 # aparecer em algum arquivo de resultados/ ou em notas/decisoes.md.
-# Uso: .venv\Scripts\python.exe src\conferir_relatorio.py [--todos]
-#   sem --todos, mostra so os numeros que nao bateram; com --todos, mostra tambem onde cada
-#   numero foi achado.
+# Uso: .venv\Scripts\python.exe src\conferir_relatorio.py [--todos] [--contexto]
+#   sem opcao, mostra so os numeros que nao bateram
+#   --todos mostra tambem onde cada numero foi achado
+#   --contexto confere tambem o contexto dos decimais (abaixo)
 # Regras da comparacao:
 #   - 0,9837 bate com 0,9837 ou com um valor com mais casas que arredonda para ele (0.98366 do
 #     json). Inteiros so batem com o mesmo inteiro, sem arredondar.
@@ -12,8 +13,15 @@
 #   - potencia de 10 (1e-4) e codigo de commit sao comparados como texto
 # O que nao bate nas fontes principais e procurado nas outras notas, no codigo, no enunciado e
 # nas saidas dos notebooks, so para dizer de onde o numero veio.
-# Limite: o script confere se o numero existe nas fontes, e nao se ele esta no contexto certo.
+# Contexto (--contexto):
+#   - Tabelas I e II: cada celula e comparada com a mesma coluna da mesma linha (modelo, ou
+#     comparacao e validacao) em robustez_oficial.md, comparacao_*.md e bootstrap_*.md
+#   - texto corrido: cada decimal tem que aparecer numa linha da fonte que cite os mesmos
+#     modelos da frase (o modelo e a seed tambem saem da pasta do arquivo, como
+#     resultados/B-M3/seed42/). Quando a linha da fonte tem so parte dos modelos, ou a frase nao
+#     cita modelo, o numero vai para a lista de conferencia a mao.
 
+import csv
 import json
 import re
 import sys
@@ -30,6 +38,9 @@ NUMERO = re.compile(r"(?<![\w.,])(?<![A-Za-z]-)([+\-]?)(\d+(?:[.,]\d+)*)(?![\w]|
 POTENCIA = re.compile(r"(?<![\w.])\d+(?:[.,]\d+)?e[-+]?\d+\b")
 COMMIT = re.compile(r"\b(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b")
 MILHAR = re.compile(r"\d{1,3}(\.\d{3})+")
+MODELO = re.compile(r"(?<![\w-])([AB]-M[1-5](?:ab|a|b)?)(?!\w)")
+# frase: termina em ponto seguido de espaco e letra maiuscula
+FIM_DE_FRASE = re.compile(r"(?<=[.?!])\s+(?=[A-ZÀ-Ú])")
 
 
 def valor(texto, ingles):
@@ -91,6 +102,33 @@ def texto_do_notebook(arquivo):
     return "\n".join(partes)
 
 
+def linhas_do_json(dado, caminho=""):
+    # cada valor do json vira uma linha "chave.subchave: valor", que guarda a classe e a
+    # metrica como contexto. Indice de lista vira i0, i1, para nao contar como numero
+    if isinstance(dado, dict):
+        for chave, item in dado.items():
+            yield from linhas_do_json(item, f"{caminho}.{chave}" if caminho else str(chave))
+    elif isinstance(dado, list):
+        for i, item in enumerate(dado):
+            yield from linhas_do_json(item, f"{caminho}.i{i}")
+    else:
+        yield f"{caminho}: {dado}"
+
+
+def linhas_do_arquivo(arquivo):
+    # (linhas, ingles). No csv, os campos ficam separados por " | ", porque o numero logo depois
+    # da virgula do csv nao seria lido
+    if arquivo.suffix == ".ipynb":
+        return texto_do_notebook(arquivo).splitlines(), False
+    if arquivo.suffix == ".json":
+        return list(linhas_do_json(json.loads(arquivo.read_text(encoding="utf-8")))), True
+    if arquivo.suffix == ".csv":
+        with open(arquivo, encoding="utf-8", newline="") as f:
+            return [" | ".join(campos) for campos in csv.reader(f)], True
+    texto = arquivo.read_text(encoding="utf-8", errors="replace").replace("\u2212", "-")
+    return texto.splitlines(), False
+
+
 def fontes_principais():
     arquivos = []
     for arquivo in sorted((RAIZ / "resultados").rglob("*")):
@@ -117,28 +155,38 @@ def fontes_secundarias():
     return [a for a in arquivos if a.exists()]
 
 
+def modelos_do_caminho(nome):
+    # resultados/B-M3/seed42/... e B-M3; resultados/final/ tem os entregaveis do B-M3 (D15)
+    if nome.startswith("resultados/final/"):
+        return {"B-M3"}
+    return set(MODELO.findall(nome))
+
+
 def indexar(arquivos):
-    # chave (casas, valor) -> {"exato": [...], "arredondado": [...]}, com ate 3 arquivos em
-    # cada lista, para conferir o contexto a mao. Devolve tambem o texto todo, para os codigos
+    # indice: para cada chave (casas, valor), {"exato": [...], "arredondado": [...]}, com ate 3 arquivos
+    # em cada lista. ocorrencias: so dos decimais exatos, para cada chave, a lista de
+    # (arquivo, numero da linha, modelos da linha e da pasta, linha). Devolve tambem o texto
+    # todo, para os codigos
     indice = {}
+    ocorrencias = {}
     textos = []
     for arquivo in arquivos:
-        if arquivo.suffix == ".ipynb":
-            texto = texto_do_notebook(arquivo)
-        else:
-            texto = arquivo.read_text(encoding="utf-8", errors="replace")
-        texto = texto.replace("\u2212", "-")
-        textos.append(texto.lower())
-        ingles = arquivo.suffix in (".csv", ".json")
+        linhas, ingles = linhas_do_arquivo(arquivo)
+        textos.append("\n".join(linhas).lower())
         nome = arquivo.relative_to(RAIZ).as_posix()
-        for linha in texto.splitlines():
+        da_pasta = modelos_do_caminho(nome)
+        for n, linha in enumerate(linhas, start=1):
             for _, v, casas in numeros(linha, ingles):
                 for d, q, exato in chaves(v, casas):
                     lista = indice.setdefault((d, q), {"exato": [], "arredondado": []})
                     lista = lista["exato" if exato else "arredondado"]
                     if nome not in lista and len(lista) < 3:
                         lista.append(nome)
-    return indice, "\n".join(textos)
+                    if exato and d > 0:
+                        lista = ocorrencias.setdefault((d, q), [])
+                        if len(lista) < 200:
+                            lista.append((nome, n, da_pasta | set(MODELO.findall(linha)), linha.strip()))
+    return indice, ocorrencias, "\n".join(textos)
 
 
 def limpar_linha(linha):
@@ -158,13 +206,122 @@ def limpar_linha(linha):
     return linha
 
 
+def tabela_md(arquivo):
+    # linhas de todas as tabelas markdown do arquivo, como dicionarios de cabecalho para celula
+    linhas = []
+    cabecalho = None
+    for linha in arquivo.read_text(encoding="utf-8").splitlines():
+        if not linha.startswith("|"):
+            cabecalho = None
+            continue
+        celulas = [c.strip() for c in linha.strip().strip("|").split("|")]
+        if cabecalho is None:
+            cabecalho = celulas
+        elif not set(linha) <= set("|- "):
+            linhas.append(dict(zip(cabecalho, celulas)))
+    return linhas
+
+
+def celulas_do_tex(linha):
+    # celulas de uma linha de tabela do .tex, ja sem comandos e sem o \\ do fim
+    return [c.replace("\\", "").strip() for c in limpar_linha(linha).split("&")]
+
+
+def conferir_tabelas(linhas_tex):
+    # Tabela I (6 colunas) contra robustez_oficial.md e comparacao_*.md, e Tabela II (5 colunas,
+    # L ou E na segunda) contra bootstrap_*.md. Devolve (celulas conferidas, diferencas)
+    pasta = RAIZ / "resultados"
+    robustez = {l["Modelo"]: l for l in tabela_md(pasta / "robustez_oficial.md")}
+    estressado = {}
+    for arquivo in sorted(pasta.glob("comparacao_*.md")):
+        for l in tabela_md(arquivo):
+            estressado[l["Modelo"]] = l["F1 estressado médio"]
+    bootstrap = {}
+    for arquivo in sorted(pasta.glob("bootstrap_*.md")):
+        for l in tabela_md(arquivo):
+            if "Comparação" in l:
+                bootstrap[(l["Comparação"], l["Validação"])] = l
+    validacao = {"L": "limpa", "E": "estressada"}
+
+    conferidas, diferencas = 0, []
+    dentro = False
+    for n, linha in enumerate(linhas_tex, start=1):
+        if "\\begin{tabular}" in linha:
+            dentro = True
+        if "\\end{tabular}" in linha:
+            dentro = False
+        if not dentro or "&" not in linha:
+            continue
+        c = celulas_do_tex(linha)
+        if len(c) == 6 and c[0] in robustez:
+            fonte = robustez[c[0]]
+            esperado = [fonte["F1 limpo"], estressado.get(c[0], "?"),
+                        fonte["Queda média na validação estressada"], fonte["F1 na robustez"],
+                        fonte["Queda na robustez"]]
+        elif len(c) == 5 and c[1] in validacao:
+            fonte = bootstrap.get((c[0], validacao[c[1]]))
+            if fonte is None:
+                diferencas.append((n, c[0], "comparação que não está nos bootstrap_*.md"))
+                continue
+            esperado = [fonte["Diferença (seed 42)"], fonte["Intervalo de 95%"], fonte["Consistente"]]
+        else:
+            continue
+        for tex, fonte in zip(c[-len(esperado):], esperado):
+            conferidas += 1
+            if tex.replace(" ", "") != fonte.replace(" ", ""):
+                diferencas.append((n, c[0], f"no .tex {tex}, na fonte {fonte}"))
+    return conferidas, diferencas
+
+
+def unidades_do_texto(linhas_tex, inicio):
+    # frases do texto corrido, fora das tabelas: (linha do .tex, frase limpa)
+    unidades = []
+    dentro = False
+    for n, linha in enumerate(linhas_tex[inicio:], start=inicio + 1):
+        if "\\begin{tabular}" in linha:
+            dentro = True
+        if "\\end{tabular}" in linha:
+            dentro = False
+            continue
+        if dentro:
+            continue
+        limpa = COMMIT.sub(" ", POTENCIA.sub(" ", limpar_linha(linha)))
+        for frase in FIM_DE_FRASE.split(limpa):
+            unidades.append((n, frase))
+    return unidades
+
+
+def conferir_contexto(linhas_tex, inicio, ocorrencias):
+    # cada decimal do texto corrido contra as linhas das fontes que tem o mesmo valor
+    resultado = []
+    for n, frase in unidades_do_texto(linhas_tex, inicio):
+        da_frase = set(MODELO.findall(frase))
+        for texto, v, casas in numeros(frase):
+            if casas == 0:
+                continue
+            achadas = ocorrencias.get((casas, str(v)), [])
+            if not da_frase:
+                situacao = "sem modelo na frase"
+            elif any(da_frase <= o[2] for o in achadas):
+                situacao = "ok"
+            elif any(da_frase & o[2] for o in achadas):
+                situacao = "parcial"
+            else:
+                situacao = "fora de contexto"
+            # mostra primeiro as linhas da fonte com mais modelos em comum
+            achadas = sorted(achadas, key=lambda o: -len(da_frase & o[2]))
+            resultado.append((n, texto, sorted(da_frase), situacao, achadas, frase.strip()))
+    return resultado
+
+
 def main():
     todos = "--todos" in sys.argv
+    contexto = "--contexto" in sys.argv
     linhas = TEX.read_text(encoding="utf-8").splitlines()
     inicio = next(i for i, l in enumerate(linhas) if "\\begin{document}" in l)
 
-    principal, texto_principal = indexar(fontes_principais())
-    secundario, texto_secundario = indexar(fontes_secundarias())
+    principal, ocorrencias, texto_principal = indexar(fontes_principais())
+    secundario, _, texto_secundario = indexar(fontes_secundarias())
 
     conferidos = []
     for n, linha in enumerate(linhas[inicio:], start=inicio + 1):
@@ -215,6 +372,27 @@ def main():
         print("\nTodos (linha do .tex, numero, tipo, ate 3 arquivos onde aparece):")
         for n, texto, onde, tipo in conferidos:
             print(f"  {n:4d}  {texto:>10}  {tipo:<17}  {onde}")
+    if not contexto:
+        return
+
+    print("\n== Contexto")
+    conferidas, diferencas = conferir_tabelas(linhas)
+    print(f"tabelas: {conferidas} celulas comparadas com a mesma linha e coluna da fonte, "
+          f"{len(diferencas)} diferentes")
+    for n, linha_tabela, motivo in diferencas:
+        print(f"  {n:4d}  {linha_tabela}: {motivo}")
+
+    resultado = conferir_contexto(linhas, inicio, ocorrencias)
+    for situacao in ("ok", "parcial", "sem modelo na frase", "fora de contexto"):
+        print(f"texto corrido, {situacao}: {sum(r[3] == situacao for r in resultado)} decimais")
+    for n, texto, da_frase, situacao, achadas, frase in resultado:
+        if situacao == "ok" and not todos:
+            continue
+        modelos = ", ".join(da_frase) or "nenhum"
+        print(f"\n  {n:4d}  {texto}  [{situacao}; modelos da frase: {modelos}]")
+        print(f"        frase: {frase[:160]}")
+        for nome, k, tags, linha_fonte in achadas[:3]:
+            print(f"        {nome}:{k} [{', '.join(sorted(tags))}] {linha_fonte[:110]}")
 
 
 if __name__ == "__main__":

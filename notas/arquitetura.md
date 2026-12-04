@@ -209,11 +209,11 @@ pathoshift-crc/
 | bootstrap.py | Bootstrap pareado do planejamento (seção 5): 1.000 reamostragens das 2.250 imagens da validação com seed 42, as mesmas para os dois modelos e para as 12 condições. Na família B, intervalo com a seed 42 e direção nas 3 seeds. Um grupo de comparações para o M2, outro para o M3 e o M4 e outro para o M5 | Predições já gravadas | resultados/bootstrap_M2.md, resultados/bootstrap_M3_M4.md e resultados/bootstrap_M5.md |
 | checar_dados.py | Já existe. Confere manifestos, caminhos e uma amostra de imagens | Manifestos | resultados/checagem_dados.txt |
 | 01_analise_inicial.ipynb | Classes, exemplos, cor e foco | Dados | Figuras |
-| 02_resultados.ipynb | Lê os resultados e monta as tabelas e figuras do relatório, como recomenda o EA16: não treina nem prevê nada. Nas figuras de imagens, mostra cada imagem com o preparar_imagem, como o modelo viu | resultados/, manifestos e as imagens das figuras | 2 tabelas e 7 figuras em resultados/figuras/ |
+| 02_resultados.ipynb | Lê os resultados e monta as tabelas e figuras do relatório, como recomenda o EA16: não treina nem prevê nada. Nas figuras de imagens, mostra cada imagem com o preparar_imagem, como o modelo viu | resultados/, manifestos e as imagens das figuras | 2 tabelas e 7 figuras em resultados/figuras/, e resultados/numeros_notebook02.csv com as contagens citadas no relatório, com modelo, seed e condição |
 | visualizacoes.py | Só para a apresentação (D17): penúltima camada (1.280 valores), Grad-CAM na última camada convolucional com ganchos do PyTorch, rede com os pesos embaralhados para o teste de sanidade e ativações de alguns blocos. Usa o mesmo PatchDataset da predição | Pesos já treinados e imagens | Arrays |
 | treino_demo.py | Só para a apresentação (D17): treina de novo o B-M1 seed 42 com a mesma receita, grava os pesos antes do treino e no fim de cada época, e compara com o treino original. Não entra nos resultados | Nada | modelos/demo/ |
 | 03_visualizacoes.ipynb | Só para a apresentação (D17): UMAP da penúltima camada, Grad-CAM, ativações e a animação do treino de demonstração | Pesos, manifestos e modelos/demo/ | resultados/figuras/apresentacao/ |
-| conferir_relatorio.py | Confere se cada número de relatorio/relatorio.tex aparece em resultados/ ou em notas/decisoes.md. O que não bate é procurado nas outras notas, no código e nas saídas dos notebooks, só para mostrar de onde veio | relatorio.tex, resultados/ e notas/ | Lista na tela |
+| conferir_relatorio.py | Confere se cada número de relatorio/relatorio.tex aparece em resultados/ (md, txt, json e csv) ou em notas/decisoes.md. O que não bate é procurado nas outras notas, no código e nas saídas dos notebooks, só para mostrar de onde veio. Com --contexto, compara cada célula das tabelas com a mesma linha e coluna da fonte e mostra, para cada decimal do texto, se o modelo citado na frase aparece na linha de onde o número veio | relatorio.tex, resultados/ e notas/ | Lista na tela |
 
 No Windows, o Dataset e o laço de treino ficam em arquivos .py, e os scripts têm `if __name__ == "__main__":`. Com `num_workers` maior que 0, o PyTorch não consegue usar classes definidas dentro de um notebook.
 
@@ -237,7 +237,7 @@ O que vai e o que não vai para o git, lembrando que o repositório é público:
 
 | Vai para o git | Fica fora |
 |---|---|
-| src/, notebooks/, notas/, resultados/, relatorio/ (fontes .tex e figuras), README.md, requirements.txt, .gitignore | data/, docs/, referencias/, modelos/, cache/, .venv/, *.zip e arquivos auxiliares do LaTeX |
+| src/, notebooks/, notas/, resultados/, relatorio/ (fontes .tex, figuras e o PDF compilado), README.md, requirements.txt, .gitignore | data/, docs/, referencias/, modelos/, cache/, .venv/, *.zip e arquivos auxiliares do LaTeX |
 
 Nada do material do professor vai para o repositório: kit, manifestos, enunciado e slides ficam fora.
 
