@@ -46,7 +46,7 @@
 \maketitle
 
 \begin{abstract}
-Medimos quanto o F1-macro de classificadores de tecido colorretal em nove classes cai sob quatro defeitos de imagem (brilho e contraste, JPEG, desfoque e ruído) e testamos o que reduz essa queda. Comparamos um classificador clássico, com features tiradas dos slides da disciplina e regressão logística, e uma EfficientNet-B0 pré-treinada, cada um com dois pré-processamentos (filtro gaussiano e alongamento de contraste) e com aumentação por defeitos. As escolhas usaram só a validação limpa e uma validação estressada criada por nós; a robustez oficial rodou uma vez, depois do congelamento. O filtro gaussiano reduziu a queda no ruído nas duas famílias, e o alongamento de contraste piorou o brilho e contraste na CNN. O modelo final, a CNN treinada com aumentação, tem F1-macro 0,9889 na validação e 0,9837 na robustez com a seed 42, mas os defeitos da robustez estão dentro das faixas da aumentação, e isso não mede defeitos novos. O trabalho não tem finalidade clínica.
+Medimos quanto o F1-macro de classificadores de tecido colorretal em nove classes cai sob quatro defeitos de imagem (brilho e contraste, JPEG, desfoque e ruído) e testamos o que reduz essa queda. Comparamos um classificador clássico, com features tiradas dos slides da disciplina e regressão logística, e uma EfficientNet-B0 pré-treinada, cada um com dois pré-processamentos (filtro gaussiano e alongamento de contraste) e com aumentação por defeitos. As escolhas usaram só a validação limpa e uma validação estressada criada por nós; a robustez oficial rodou uma vez, depois do congelamento. No baseline da CNN, o F1-macro cai de 0,9898 na validação limpa para 0,8686 na média da estressada. O filtro gaussiano reduziu a queda no ruído nas duas famílias, de 30,29 para 1,98 pontos na CNN, e o alongamento de contraste piorou o brilho e contraste na CNN. O modelo final, a CNN treinada com aumentação, tem F1-macro 0,9889 na validação e 0,9837 na robustez com a seed 42, mas os defeitos da robustez estão dentro das faixas da aumentação, e isso não mede defeitos novos. O trabalho não tem finalidade clínica.
 \end{abstract}
 
 \IEEEpeerreviewmaketitle
@@ -70,6 +70,8 @@ Cada decisão do trabalho foi registrada com data, antes de vermos o resultado q
 \label{sec:dados}
 
 Usamos o PathoShift-CRC, preparado pela disciplina a partir do NCT-CRC-HE-100K-NONORM~\cite{kather2018}, a versão sem normalização de cor de um conjunto de tiles H\&E de $224\times224$ pixels de tecido colorretal. A classificação de texturas desse tecido foi proposta por Kather et al.~\cite{kather2016}. São nove classes: tecido adiposo (ADI), fundo (BACK), detritos (DEB), linfócitos (LYM), muco (MUC), músculo liso (MUS), mucosa normal (NORM), estroma associado ao câncer (STR) e epitélio tumoral (TUM). O treino tem 9.000 imagens, 1.000 por classe, e a validação, 2.250, 250 por classe. Os rótulos vêm só do arquivo de rótulos, nunca do nome ou do caminho da imagem, que contêm a classe. Nenhum identificador ou caminho aparece no treino e na validação ao mesmo tempo.
+
+Na análise inicial (notebook 01, que traz as figuras), ADI e BACK ficam perto do branco, o LYM é a classe mais escura, com média do verde de 72,7 numa escala de 0 a 255, e a cor varia muito dentro de cada classe: o desvio do verde chega a 46,6, no NORM. A variância do laplaciano~\cite[p.~56 e 57]{slides_espaco}, que usamos como medida de foco, tem mediana 4 no BACK e 1.275 no TUM, no treino.
 
 A robustez oficial não traz imagens novas: cada uma das 2.250 imagens da validação recebe um defeito com parâmetros fixos. São 563 imagens com brilho e contraste ($b = 0{,}15$ e $c = 1{,}20$), 563 com JPEG de qualidade 35, 562 com desfoque de $\sigma = 1{,}2$ e 562 com ruído de desvio 12.
 
@@ -114,7 +116,7 @@ Dentro de cada família, só o pré-processamento ou a aumentação mudam:
 
 \subsection{Aproveitamento da etapa inicial}
 
-Não houve etapa anterior entregue na disciplina, então nada foi reaproveitado. O trabalho, inclusive os dois baselines, foi feito do zero nesta entrega.
+Não houve entrega prévia nesta disciplina. A implementação aproveitou e adaptou código de projetos anteriores do grupo nas disciplinas de Machine Learning, Mineração de Dados e Redes Neurais, inclusive a base estrutural do classificador clássico e da CNN. Para o relatório, usamos como referência a estrutura de relatórios anteriores do curso e de Iniciação Científica.
 
 \section{Protocolo}
 \label{sec:protocolo}
@@ -224,7 +226,32 @@ Modelo final. Pela regra do D11, eram elegíveis o A-M1, o A-M2a e todos os mode
 \section{Análise de erros}
 \label{sec:erros}
 
-Matriz de confusão. O B-M3 com a seed 42, que gera os CSVs entregues, erra 37 das 2.250 imagens da robustez oficial (Fig.~\ref{fig:confusao}, à esquerda): 15 com ruído, 12 com JPEG, 5 com brilho e contraste e 5 com desfoque. O par mais comum é MUS previsto como STR (10 imagens), e STR tem o menor F1 por classe desse modelo na robustez oficial (0,9515). Na validação limpa, o mesmo modelo prevê 8 imagens de MUS ou MUC como STR, 6 de MUS e 2 de MUC. Isso sugere que a confusão entre MUS e STR já existe sem defeito, e que os defeitos da robustez a aumentam pouco, de 6 para 10 imagens de MUS. Nossa hipótese é que ela venha da semelhança entre músculo liso e estroma, os dois tecidos fibrosos e rosados entre as nove classes.
+\begin{table}[!t]
+\renewcommand{\arraystretch}{1.15}
+\caption{F1 por classe do B-M3 com a seed 42, nos CSVs entregues (gerados em CPU), na validação limpa e na robustez oficial.}
+\label{tab:classes}
+\centering
+\footnotesize
+\begin{tabular}{lcc}
+\hline
+Classe & Validação limpa & Robustez oficial \\
+\hline
+ADI & 0,9960 & 0,9960 \\
+BACK & 0,9980 & 1,0000 \\
+DEB & 0,9861 & 0,9761 \\
+LYM & 0,9980 & 0,9980 \\
+MUC & 0,9900 & 0,9820 \\
+MUS & 0,9879 & 0,9715 \\
+NORM & 0,9859 & 0,9879 \\
+STR & 0,9746 & 0,9515 \\
+TUM & 0,9839 & 0,9899 \\
+\hline
+F1-macro & 0,9889 & 0,9837 \\
+\hline
+\end{tabular}
+\end{table}
+
+Matriz de confusão. O B-M3 com a seed 42, que gera os CSVs entregues, erra 37 das 2.250 imagens da robustez oficial (Fig.~\ref{fig:confusao}, à esquerda): 15 com ruído, 12 com JPEG, 5 com brilho e contraste e 5 com desfoque. O par mais comum é MUS previsto como STR (10 imagens). A Tabela~\ref{tab:classes} traz o F1 por classe desse modelo: STR tem o menor F1 na validação limpa (0,9746) e na robustez oficial (0,9515). Na validação limpa, o mesmo modelo prevê 8 imagens de MUS ou MUC como STR, 6 de MUS e 2 de MUC. Isso sugere que a confusão entre MUS e STR já existe sem defeito, e que os defeitos da robustez a aumentam pouco, de 6 para 10 imagens de MUS. Nossa hipótese é que ela venha da semelhança entre músculo liso e estroma, os dois tecidos fibrosos e rosados entre as nove classes.
 
 \begin{figure}[!t]
 \centering
@@ -270,7 +297,7 @@ Grad-CAM. Aplicamos o Grad-CAM~\cite{selvaraju2017} na última camada convolucio
 
 \section{AI-Assisted Engineering}
 
-Usamos o Claude (Anthropic) como assistente no planejamento do protocolo, na escrita e revisão de código e na revisão do texto. Toda decisão foi tomada e registrada por nós antes de ver o resultado que ela usa, no registro de decisões. O único modelo externo são os pesos do ImageNet da EfficientNet-B0, do torchvision, executados localmente, e não usamos dados adicionais. Verificamos os resultados assim: todo CSV de predição da validação e da robustez passou pelo avaliador oficial da disciplina, e as métricas calculadas em Python, usadas também na estressada, foram conferidas com ele; as perturbações e o pré-processamento têm testes próprios; um novo treino do B-M1 com a mesma seed reproduziu o original bit a bit; as comparações usam bootstrap e três seeds; e um script confere os números deste texto contra os arquivos de resultados e o registro de decisões.
+Utilizamos exclusivamente o Claude (Anthropic) como ferramenta de apoio, pela interface web e pelo Claude Code no VS Code, que também escreveu e executou código, editou os arquivos do projeto e redigiu o texto deste relatório a partir das nossas instruções. Todo o planejamento experimental partiu de discussões prévias entre os integrantes do grupo; levamos nossas propostas ao Claude para estruturá-las formalmente e gerar críticas sobre os caminhos escolhidos. A partir dessas críticas e de análise própria, ajustamos etapas do plano e optamos por testar empiricamente diferentes metodologias e famílias de modelos em vez de aceitar sugestões da IA sem verificação. O desenvolvimento seguiu um ciclo contínuo de revisão crítica: cada trecho de código escrito, sugerido ou adaptado com auxílio da IA, incluindo a refatoração de algoritmos aproveitados de projetos anteriores do grupo em Machine Learning, Mineração de Dados e Redes Neurais (como a base da CNN e do classificador clássico), foi revisado por nós, e o texto do relatório, estruturado a partir de modelos de relatórios de Iniciação Científica e disciplinas anteriores, foi revisado por nós para eliminar imprecisões, alucinações ou termos artificiais. Toda a propriedade intelectual, formulação de hipóteses e tomada de decisão pertence integralmente ao grupo, com registro datado antes da visualização dos resultados em notas/decisoes.md. O único modelo externo são os pesos do ImageNet da EfficientNet-B0, do torchvision, executados localmente, e não usamos dados adicionais. Verificamos os resultados assim: todo CSV de predição da validação e da robustez passou pelo avaliador oficial da disciplina, e as métricas calculadas em Python, usadas também na estressada, foram conferidas com ele; as perturbações e o pré-processamento têm testes próprios; um novo treino do B-M1 com a mesma seed reproduziu o original bit a bit; as comparações usam bootstrap e três seeds; e um script confere os números deste texto contra os arquivos de resultados e o registro de decisões.
 
 \section{Além do enunciado}
 
