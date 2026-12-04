@@ -207,7 +207,7 @@ pathoshift-crc/
 | bootstrap.py | Bootstrap pareado do planejamento (seção 5): 1.000 reamostragens das 2.250 imagens da validação com seed 42, as mesmas para os dois modelos e para as 12 condições. Na família B, intervalo com a seed 42 e direção nas 3 seeds. Um grupo de comparações para o M2, outro para o M3 e o M4 e outro para o M5 | Predições já gravadas | resultados/bootstrap_M2.md, resultados/bootstrap_M3_M4.md e resultados/bootstrap_M5.md |
 | checar_dados.py | Já existe. Confere manifestos, caminhos e uma amostra de imagens | Manifestos | resultados/checagem_dados.txt |
 | 01_analise_inicial.ipynb | Classes, exemplos, cor e foco | Dados | Figuras |
-| 02_resultados.ipynb | Lê os resultados e monta as tabelas e figuras do relatório. Os scripts fazem o trabalho pesado (a confirmar, EA16) | resultados/ | Figuras e tabelas |
+| 02_resultados.ipynb | Lê os resultados e monta as tabelas e figuras do relatório, como recomenda o EA16: não treina nem prevê nada. Nas figuras de imagens, mostra cada imagem com o preparar_imagem, como o modelo viu | resultados/, manifestos e as imagens das figuras | 2 tabelas e 7 figuras em resultados/figuras/ |
 
 No Windows, o Dataset e o laço de treino ficam em arquivos .py, e os scripts têm `if __name__ == "__main__":`. Com `num_workers` maior que 0, o PyTorch não consegue usar classes definidas dentro de um notebook.
 
