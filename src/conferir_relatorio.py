@@ -14,9 +14,9 @@
 # O que nao bate nas fontes principais e procurado nas outras notas, no codigo, no enunciado e
 # nas saidas dos notebooks, so para dizer de onde o numero veio.
 # Contexto (--contexto):
-#   - Tabelas I e II: cada celula e comparada com a mesma coluna da mesma linha (modelo, ou
+#   - Tabelas II e III: cada celula e comparada com a mesma coluna da mesma linha (modelo, ou
 #     comparacao e validacao) em robustez_oficial.md, comparacao_*.md e bootstrap_*.md
-#   - Tabela III: o F1 de cada classe e o F1-macro sao comparados com os json dos entregaveis
+#   - Tabela IV: o F1 de cada classe e o F1-macro sao comparados com os json dos entregaveis
 #     (resultados/final/metricas_validation.json e metricas_robustness.json), com 4 casas
 #   - texto corrido: cada decimal tem que aparecer numa linha da fonte que cite os mesmos
 #     modelos da frase (o modelo e a seed tambem saem da pasta do arquivo, como

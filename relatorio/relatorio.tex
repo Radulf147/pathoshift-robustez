@@ -2,6 +2,7 @@
 % Compilar com: pdflatex relatorio, bibtex relatorio, pdflatex relatorio, pdflatex relatorio
 % Todo numero do texto tem que estar em resultados/ ou em notas/decisoes.md.
 % Conferencia: .venv\Scripts\python.exe src\conferir_relatorio.py
+% Leitura linear: nenhum termo, sigla, nome de modelo ou conjunto aparece antes de ser explicado.
 
 \documentclass[10pt,conference]{IEEEtran}
 
@@ -46,98 +47,140 @@
 \maketitle
 
 \begin{abstract}
-Medimos quanto o F1-macro de classificadores de tecido colorretal em nove classes cai sob quatro defeitos de imagem (brilho e contraste, JPEG, desfoque e ruído) e testamos o que reduz essa queda. Comparamos um classificador clássico, com features tiradas dos slides da disciplina e regressão logística, e uma EfficientNet-B0 pré-treinada, cada um com dois pré-processamentos (filtro gaussiano e alongamento de contraste) e com aumentação por defeitos. As escolhas usaram só a validação limpa e uma validação estressada criada por nós; a robustez oficial rodou uma vez, depois do congelamento. No baseline da CNN, o F1-macro cai de 0,9898 na validação limpa para 0,8686 na média da estressada. O filtro gaussiano reduziu a queda no ruído nas duas famílias, de 30,29 para 1,98 pontos na CNN, e o alongamento de contraste piorou o brilho e contraste na CNN. O modelo final, a CNN treinada com aumentação, tem F1-macro 0,9889 na validação e 0,9837 na robustez com a seed 42, mas os defeitos da robustez estão dentro das faixas da aumentação, e isso não mede defeitos novos. O trabalho não tem finalidade clínica.
+Medimos quanto o F1-macro, a média do F1 das nove classes, de classificadores de tecido colorretal cai sob quatro defeitos de imagem (brilho e contraste, JPEG, desfoque e ruído) e testamos o que reduz essa queda. Comparamos um classificador clássico, com features dos slides da disciplina e regressão logística, e uma rede neural convolucional (CNN) pré-treinada, a EfficientNet-B0, com dois pré-processamentos (filtro gaussiano e alongamento de contraste) e com treino com defeitos. As escolhas usaram só a validação limpa e uma validação com defeitos criada por nós; o conjunto de robustez oficial rodou uma vez, com os modelos já fixos. Na CNN treinada só com imagens limpas, o F1-macro cai de 0,9898 para 0,8686 com defeitos. O filtro gaussiano reduziu a queda no ruído nos dois classificadores, de 30,29 para 1,98 pontos na CNN (1 ponto vale 0,01 de F1-macro), e o alongamento de contraste piorou o brilho e contraste na CNN. O modelo final, a CNN treinada com defeitos, tem F1-macro 0,9889 na validação e 0,9837 na robustez, mas os defeitos da robustez estão dentro das faixas do treino. O trabalho não tem finalidade clínica.
 \end{abstract}
 
 \IEEEpeerreviewmaketitle
 
-\section{Introdução e objetivo}
+\section{Introdução}
+\label{sec:introducao}
 
 Em histopatologia digital, a mesma lâmina corada com hematoxilina e eosina (H\&E) muda de cor conforme o laboratório, o protocolo de coloração e o scanner, e a imagem ainda pode sair clara demais, desfocada, ruidosa ou comprimida. Um classificador treinado com imagens de uma origem pode perder desempenho quando encontra esses defeitos. Neste trabalho medimos essa perda num problema de classificação de tecido colorretal e testamos técnicas de processamento de imagens para reduzi-la. O trabalho não tem finalidade clínica: os números são experimentais, em dados públicos, e não equivalem a uma validação clínica.
 
-A pergunta de investigação é: quanto o F1-macro dos nossos classificadores cai sob quatro defeitos (brilho e contraste, compressão JPEG, desfoque e ruído), e um pré-processamento escolhido por nós reduz essa queda sem piorar a validação limpa? Registramos quatro hipóteses antes dos experimentos:
+A pergunta de investigação é: quanto o F1-macro dos nossos classificadores, a média do F1 das nove classes (Seção~\ref{sec:defeitos}), cai sob quatro defeitos (brilho e contraste, compressão JPEG, desfoque e ruído), e um pré-processamento escolhido por nós reduz essa queda sem piorar o resultado nas imagens sem defeito?
+
+Comparamos dois tipos de classificador. O clássico calcula características da imagem (features) com técnicas dos slides e decide com uma regressão logística; a rede neural convolucional (CNN) aprende as próprias features a partir dos pixels. Em cada um, o baseline é o modelo de referência, treinado só com imagens limpas e sem pré-processamento. Contra ele testamos o pré-processamento, aplicado a toda imagem antes do classificador, e a aumentação, o treino com defeitos sorteados nas imagens de treino. Registramos quatro hipóteses antes dos experimentos:
 
 \begin{itemize}
-\item[H1.] Os dois baselines, um clássico e uma CNN, perdem F1-macro sob os quatro defeitos, e a perda depende do tipo. No clássico, as features de cor devem sofrer mais com brilho e contraste, e as de borda e frequência com desfoque, ruído e JPEG. Na CNN, esperamos queda forte com ruído e desfoque. Uma queda grande com JPEG ou com brilho e contraste pode indicar uso dos atalhos do conjunto (Seção~\ref{sec:dados}).
-\item[H2.] Um pré-processamento escolhido para o defeito que mais prejudica os baselines reduz a queda nesse defeito, com perda pequena ou nula na validação limpa.
-\item[H3.] Treinar com defeitos reduz a queda nos tipos vistos no treino. Na CNN, a aumentação deve superar a normalização no defeito de cor, como em Tellez et al.~\cite{tellez2019}.
+\item[H1.] Os dois baselines, o clássico e a CNN, perdem F1-macro sob os quatro defeitos, e a perda depende do tipo. No clássico, as features de cor devem sofrer mais com brilho e contraste, e as de borda e frequência com desfoque, ruído e JPEG. Na CNN, esperamos queda forte com ruído e desfoque. Uma queda grande com JPEG ou com brilho e contraste pode indicar que o modelo usa pistas do conjunto que não são o tecido (Seção~\ref{sec:dados}).
+\item[H2.] Um pré-processamento escolhido para o defeito que mais prejudica os baselines reduz a queda nesse defeito, com perda pequena ou nula nas imagens sem defeito.
+\item[H3.] O treino com defeitos reduz a queda nos tipos vistos no treino. Na CNN, contra o defeito de cor, ele deve funcionar melhor que um pré-processamento que corrige a cor, como em Tellez et al.~\cite{tellez2019}.
 \item[H4.] O pré-processamento ajuda mais o classificador clássico do que a CNN, porque a CNN aprende parte da correção sozinha.
 \end{itemize}
 
-Cada decisão do trabalho foi registrada com data, antes de vermos o resultado que ela usa, no registro de decisões entregue com o código (notas/decisoes.md), que citamos como D1 a D17.
+Cada decisão foi registrada com data, antes de vermos o resultado que ela usa, em notas/decisoes.md, entregue com o código.
 
-\section{Dados e partições}
+\section{Dados}
 \label{sec:dados}
 
-Usamos o PathoShift-CRC, preparado pela disciplina a partir do NCT-CRC-HE-100K-NONORM~\cite{kather2018}, a versão sem normalização de cor de um conjunto de tiles H\&E de $224\times224$ pixels de tecido colorretal. A classificação de texturas desse tecido foi proposta por Kather et al.~\cite{kather2016}. São nove classes: tecido adiposo (ADI), fundo (BACK), detritos (DEB), linfócitos (LYM), muco (MUC), músculo liso (MUS), mucosa normal (NORM), estroma associado ao câncer (STR) e epitélio tumoral (TUM). O treino tem 9.000 imagens, 1.000 por classe, e a validação, 2.250, 250 por classe. Os rótulos vêm só do arquivo de rótulos, nunca do nome ou do caminho da imagem, que contêm a classe. Nenhum identificador ou caminho aparece no treino e na validação ao mesmo tempo.
+Usamos o PathoShift-CRC, preparado pela disciplina a partir do NCT-CRC-HE-100K-NONORM~\cite{kather2018}, a versão sem normalização de cor de um conjunto de recortes (tiles) H\&E de $224\times224$ pixels de tecido colorretal. A classificação de texturas desse tecido foi proposta por Kather et al.~\cite{kather2016}. São nove classes: tecido adiposo (ADI), fundo (BACK), detritos (DEB), linfócitos (LYM), muco (MUC), músculo liso (MUS), mucosa normal (NORM), estroma associado ao câncer (STR) e epitélio tumoral (TUM). O treino tem 9.000 imagens, 1.000 por classe, e a validação, 2.250, 250 por classe.
 
 Na análise inicial (notebook 01, que traz as figuras), ADI e BACK ficam perto do branco, o LYM é a classe mais escura, com média do verde de 72,7 numa escala de 0 a 255, e a cor varia muito dentro de cada classe: o desvio do verde chega a 46,6, no NORM. A variância do laplaciano~\cite[p.~56 e 57]{slides_espaco}, que usamos como medida de foco, tem mediana 4 no BACK e 1.275 no TUM, no treino.
 
-A robustez oficial não traz imagens novas: cada uma das 2.250 imagens da validação recebe um defeito com parâmetros fixos. São 563 imagens com brilho e contraste ($b = 0{,}15$ e $c = 1{,}20$), 563 com JPEG de qualidade 35, 562 com desfoque de $\sigma = 1{,}2$ e 562 com ruído de desvio 12.
+Duas ressalvas valem para todos os resultados. O conjunto de origem não identifica o paciente de cada recorte, então treino e validação podem ter recortes do mesmo paciente, até vizinhos quase iguais, e a validação tende a sair otimista. Além disso, o conjunto tem atalhos conhecidos, pistas que não são o tecido: a qualidade do JPEG e a cor variam por classe~\cite{ignatov2024}, e um modelo pode acertar por essas pistas.
 
-Duas ressalvas valem para todos os resultados. O conjunto de origem não identifica o paciente de cada tile, então treino e validação podem ter tiles do mesmo paciente, até vizinhos quase iguais, e a validação tende a sair otimista. Além disso, o conjunto tem atalhos conhecidos: a qualidade do JPEG e a cor variam por classe~\cite{ignatov2024}, e um modelo pode acertar por essas pistas, e não pelo tecido.
+\section{Defeitos e conjuntos de avaliação}
+\label{sec:defeitos}
 
-\section{Perturbações e pré-processamento}
-\label{sec:perturbacoes}
-
-O kit fixa os parâmetros dos defeitos, mas não a implementação, que é nossa e segue os slides e Gonzalez e Woods~\cite{gonzalez2018} sempre que possível. Brilho e contraste é a operação pontual linear $s = T(r)$~\cite[p.~40 a 42]{slides_fundamentos}, com $x$ na escala de 0 a 1:
+O pacote da disciplina fixa os parâmetros dos defeitos, mas não a implementação, que é nossa e segue os slides e Gonzalez e Woods~\cite{gonzalez2018} sempre que possível. Brilho e contraste é a operação pontual linear $s = T(r)$~\cite[p.~40 a 42]{slides_fundamentos}, com $x$ na escala de 0 a 1:
 \begin{equation}
 y = \min\bigl(\max\bigl((x-0{,}5)\,c + 0{,}5 + b,\ 0\bigr),\ 1\bigr).
 \end{equation}
 Desfoque é a convolução de cada canal com o filtro gaussiano de desvio $\sigma$~\cite[p.~29 a 33]{slides_espaco}, $g = f * G_\sigma$. Ruído é a degradação aditiva $g = f + n$, com $n$ gaussiano de média 0 e desvio $\sigma$~\cite[p.~5 e 6]{slides_restauracao}, arredondada e cortada no intervalo de 0 a 255. JPEG codifica e decodifica a imagem na memória com a qualidade $q$.
 
-Algumas escolhas não vêm dos slides: o contraste estica em torno de 0,5, o meio da escala, e não da média da imagem; o ruído é independente em cada pixel e canal (os slides tratam tons de cinza), com a seed da linha do manifesto; o tamanho da máscara gaussiana e a borda são os padrões do OpenCV; e o JPEG usa o codificador do Pillow com a subamostragem padrão, porque compressão não está nos slides.
+Algumas escolhas não vêm dos slides: o contraste estica em torno de 0,5, o meio da escala, e não da média da imagem; o ruído é independente em cada pixel e canal (os slides tratam tons de cinza), com uma semente (seed) do sorteio fixa por imagem, para sair igual em toda execução; a máscara gaussiana e a borda seguem o padrão do OpenCV; e o JPEG usa o Pillow com as opções padrão, porque compressão não está nos slides.
 
-As técnicas de pré-processamento A e B foram escolhidas depois de um diagnóstico na validação estressada (Seção~\ref{sec:protocolo}) e antes de rodar qualquer variante (D10). A queda média dos dois baselines foi de 37,76 pontos no ruído, 22,02 no brilho e contraste, 18,21 no desfoque e 6,05 no JPEG, onde 1 ponto vale 0,01 de F1-macro.
+Os três conjuntos de avaliação usam as mesmas 2.250 imagens da validação. A validação limpa as usa sem defeito.
 
-A técnica A ataca o ruído, a maior queda: um filtro gaussiano com $\sigma = 0{,}8$ em todas as imagens, com ou sem defeito. É o filtro de suavização dos slides~\cite[p.~26 a 33]{slides_espaco}, aplicado ao modelo de degradação por ruído aditivo~\cite[p.~5 e 6]{slides_restauracao}. A mediana ficou de fora porque os slides a indicam para ruído impulsivo, e o nosso é gaussiano.
+Robustez oficial. Cada imagem recebe um defeito com parâmetros fixos: 563 imagens com brilho e contraste ($b = 0{,}15$ e $c = 1{,}20$), 563 com JPEG de qualidade 35, 562 com desfoque de $\sigma = 1{,}2$ e 562 com ruído de desvio 12.
 
-A técnica B ataca o brilho e contraste, a segunda maior queda: um alongamento linear de contraste por imagem entre os percentis 1 e 99~\cite[p.~40 a 42]{slides_fundamentos},
-\begin{equation}
-s = \min\left(\max\left(255\,\frac{r - p_{1}}{p_{99} - p_{1}},\ 0\right),\ 255\right),
-\end{equation}
-com $p_{1}$ e $p_{99}$ calculados com os três canais juntos e aplicados igual nos três. O defeito muda os três canais da mesma forma, e um alongamento por canal mudaria a proporção entre as cores. No M2ab o filtro vem antes do alongamento, para o alongamento não ampliar o ruído. O $\sigma$ de 0,8 e os percentis 1 e 99 foram fixados antes e não foram ajustados depois de ver resultado.
+Validação estressada. Como a robustez oficial não pode guiar escolhas, criamos esta validação com os 4 defeitos em 3 intensidades (fraca, média e forte), 12 condições: $(b, c)$ igual a (0,05; 1,05), (0,10; 1,15) e (0,20; 1,30); $q$ igual a 70, 50 e 20; $\sigma$ do desfoque igual a 0,6, 1,0 e 1,8; desvio do ruído igual a 5, 10 e 18. Os valores cercam os da robustez sem repeti-los, para que escolher na estressada não equivalha a escolher na robustez, e só clareiam a imagem, como a robustez (D2). A medida é o F1-macro médio nas 12 condições.
 
-\section{Modelos}
-\label{sec:modelos}
+Regras contra vazamento. O treino usa só as 9.000 imagens do treino, e as escolhas usam só a validação limpa e a estressada. A robustez oficial só rodou depois de fixarmos os modelos e a escolha do final (o congelamento, Seção~\ref{sec:protocolo}). Os rótulos vêm só do arquivo de rótulos, nunca do nome ou do caminho da imagem, que contêm a classe, e nenhum identificador ou caminho aparece no treino e na validação ao mesmo tempo.
 
-A família A extrai 64 features por imagem, todas ligadas aos slides: histograma de 16 faixas por canal RGB, mais média e desvio de cada canal (54 números)~\cite[p.~32 a 36]{slides_fundamentos}; média, desvio e percentil 90 da magnitude do gradiente de Sobel e variância do laplaciano~\cite[p.~47, 48, 56 e 57]{slides_espaco}; fração da energia do espectro da DFT em 5 anéis~\cite[p.~15 a 18 e 24]{slides_frequencia}; e fração de pixels acima do limiar de Otsu~\cite[p.~13 a 15]{slides_segmentacao}. As features são padronizadas com o treino e entram numa regressão logística multinomial. Só o $C$ foi escolhido, na validação limpa, entre 0,1, 1 e 10 (D9): ficou $C = 10$, com F1-macro 0,8833, contra 0,8686 com $C = 1$ e 0,8426 com $C = 0{,}1$.
+Métrica. O F1 de uma classe é a média harmônica da precisão (a fração certa entre as imagens previstas como a classe) e da revocação (a fração achada entre as imagens da classe). O F1-macro é a média do F1 das nove classes. Como as classes são balanceadas, ele fica perto da acurácia na validação limpa. Usamos o F1-macro porque ele dá o mesmo peso a cada classe, e o F1 por classe para ver onde o modelo erra. As diferenças estão em pontos (1 ponto vale 0,01 de F1-macro), e a queda é o F1-macro limpo menos o F1-macro com defeito.
 
-A família B é uma CNN~\cite{slides_classificacao}, a EfficientNet-B0~\cite{tan2019} com pesos do ImageNet e uma camada final nova de 9 saídas, com todos os pesos ajustados. A receita (D3) vale para todas as variantes: normalização do ImageNet, espelhamentos e giros de 90 graus, AdamW com decaimento de $10^{-4}$, taxa em cosseno, 20 épocas, lote 64, precisão mista, modelo da última época e seeds 42, 43 e 44. A rede saiu de seis treinos do B-M1 com a seed 42 (D7), com EfficientNet-B0, ResNet-50 e ConvNeXt-Tiny e taxas $10^{-4}$ e $3\cdot10^{-4}$, por regras fixadas antes: prever a validação em até 5 minutos em CPU, maior F1-macro na época 20 e preferência pela EfficientNet-B0 a menos de 0,5 ponto da melhor (D5). A melhor foi a ResNet-50 (0,9916). A EfficientNet-B0 teve 0,9898, 0,18 ponto abaixo, e prevê a validação em CPU em 54 s, contra 175 s da ResNet-50. As duas taxas empataram, e ficou a menor, $10^{-4}$ (D8).
+\section{Classificadores}
+\label{sec:classificadores}
 
-Dentro de cada família, só o pré-processamento ou a aumentação mudam:
-\begin{itemize}
-\item[M1:] treino com as imagens limpas, sem pré-processamento (baseline).
-\item[M2:] técnica A (M2a), B (M2b) ou as duas (M2ab), no treino e na predição.
-\item[M3:] aumentação (D12): cada imagem de treino recebe, com chance de 50\%, um defeito de tipo sorteado e intensidade uniforme nas faixas $b$ de $-$0,20 a 0,20 e $c$ de 0,80 a 1,40, $q$ de 15 a 90, $\sigma$ do desfoque de 0,3 a 2,0 e desvio do ruído de 2 a 20. Na família B o sorteio muda a cada época; na A é feito uma vez, com seed 42.
-\item[M4:] aumentação mais a variante do M2 com maior F1 estressado na família (D13), A-M2ab e B-M2a. O B-M2ab empatou com o B-M2a ($-$0,21 [$-$0,49; +0,07]), e ficou o mais simples.
-\item[M5:] o M4 com 18.000 imagens (D14), as 9.000 limpas mais uma cópia de cada uma, sempre com defeito.
-\end{itemize}
+Cada modelo tem um nome curto, explicado na Tabela~\ref{tab:nomes}.
+
+\begin{table}[!htb]
+\renewcommand{\arraystretch}{1.1}
+\caption{Nomenclatura dos modelos. Exemplo: B-M2a é a CNN com o filtro gaussiano.}
+\label{tab:nomes}
+\centering
+\footnotesize
+\begin{tabular}{@{}lp{0.66\columnwidth}@{}}
+\hline
+Parte do nome & Significado \\
+\hline
+Prefixo A ou B & família clássica (A) ou CNN (B) \\
+M1 & baseline: imagens limpas, sem pré-processamento \\
+M2 & pré-processamento no treino e na predição \\
+Sufixo a, b ou ab & no M2: filtro gaussiano (a), alongamento de contraste (b) ou os dois (ab) \\
+M3 & aumentação: treino com defeitos sorteados \\
+M4 & aumentação mais o melhor M2 da família \\
+M5 & M4 com o dobro de imagens de treino \\
+Semente & 42 (A); 42, 43 e 44 (B), um treino por semente \\
+\hline
+\end{tabular}
+\end{table}
+
+Família clássica (A). Extrai 64 features por imagem, todas ligadas aos slides: histograma de 16 faixas por canal RGB, mais média e desvio de cada canal (54 números)~\cite[p.~32 a 36]{slides_fundamentos}; média, desvio e percentil 90 da magnitude do gradiente de Sobel e variância do laplaciano~\cite[p.~47, 48, 56 e 57]{slides_espaco}; fração da energia do espectro da transformada discreta de Fourier (DFT) em 5 anéis~\cite[p.~15 a 18 e 24]{slides_frequencia}; e fração de pixels acima do limiar de Otsu~\cite[p.~13 a 15]{slides_segmentacao}. As features são padronizadas com a média e o desvio do treino e entram numa regressão logística multinomial. Só a força da regularização, $C$, foi escolhida, pelo maior F1-macro na validação limpa entre 0,1, 1 e 10 (D9): $C = 10$, com F1-macro 0,8833, contra 0,8686 com $C = 1$ e 0,8426 com $C = 0{,}1$.
+
+Família convolucional (B). É uma CNN~\cite{slides_classificacao}, a EfficientNet-B0~\cite{tan2019}, treinada por ajuste fino: começa com os pesos aprendidos no ImageNet, um conjunto grande de fotos de objetos comuns, ganha uma camada final nova de 9 saídas, uma por classe, e todos os pesos continuam o treino com as nossas imagens. A receita, igual em todas as variantes, foi fixada antes de qualquer treino (D3): cores normalizadas com a média e o desvio do ImageNet, espelhamentos e giros de 90 graus sorteados, otimizador AdamW com decaimento dos pesos de $10^{-4}$, taxa de aprendizado que cai como um cosseno, 20 épocas (passadas pelo treino), lotes de 64 imagens, precisão mista na placa de vídeo (GPU) e o modelo da última época, sem escolher pela validação.
+
+Escolha da CNN. A rede e a taxa de aprendizado saíram de seis treinos do B-M1 com a semente 42 (EfficientNet-B0, ResNet-50 e ConvNeXt-Tiny, com taxas $10^{-4}$ e $3 \cdot 10^{-4}$), por regras fixadas antes (D7): prever a validação em até 5 minutos no processador (CPU), maior F1-macro na época 20 e preferência pela EfficientNet-B0, a mais rápida, se ficasse a menos de 0,5 ponto da melhor (D5). A melhor foi a ResNet-50 (0,9916); a EfficientNet-B0 teve 0,9898, 0,18 ponto abaixo, e prevê a validação em CPU em 54 s, contra 175 s. As duas taxas empataram, e ficou a menor, $10^{-4}$, que muda menos os pesos do ImageNet (D8).
 
 \subsection{Aproveitamento da etapa inicial}
 
-Não houve entrega prévia nesta disciplina. A implementação aproveitou e adaptou código de projetos anteriores do grupo nas disciplinas de Machine Learning, Mineração de Dados e Redes Neurais, inclusive a base estrutural do classificador clássico e da CNN. Para o relatório, usamos como referência a estrutura de relatórios anteriores do curso e de Iniciação Científica. São novos neste trabalho as perturbações, as técnicas A e B, a aumentação, a validação estressada e o bootstrap.
+Não houve entrega prévia nesta disciplina. A implementação aproveitou e adaptou código de projetos anteriores do grupo nas disciplinas de Machine Learning, Mineração de Dados e Redes Neurais, inclusive a base estrutural do classificador clássico e da CNN. Para o relatório, usamos como referência a estrutura de relatórios anteriores do curso e de Iniciação Científica. São novos neste trabalho os defeitos, o filtro gaussiano e o alongamento de contraste, a aumentação, a validação estressada e a comparação estatística da Seção~\ref{sec:protocolo}.
 
-\section{Protocolo}
+\section{Diagnóstico dos baselines e escolha do pré-processamento}
+\label{sec:diagnostico}
+
+Antes de qualquer variante, medimos a queda dos baselines, A-M1 e B-M1, na validação estressada, para escolher um pré-processamento contra cada um dos dois defeitos que mais derrubam o F1-macro (D10). A queda média dos dois foi de 37,76 pontos no ruído, 22,02 no brilho e contraste, 18,21 no desfoque e 6,05 no JPEG.
+
+Filtro gaussiano, contra o ruído. Aplicamos o filtro gaussiano com $\sigma = 0{,}8$ em todas as imagens, com ou sem defeito: é o filtro de suavização dos slides~\cite[p.~26 a 33]{slides_espaco}, aplicado ao modelo de ruído aditivo~\cite[p.~5 e 6]{slides_restauracao}. A mediana ficou de fora porque os slides a indicam para ruído impulsivo, e o nosso é gaussiano.
+
+Alongamento de contraste, contra o brilho e contraste. Esticamos o contraste de cada imagem entre os percentis 1 e 99~\cite[p.~40 a 42]{slides_fundamentos}:
+\begin{equation}
+s = \min\left(\max\left(255\,\frac{r - p_{1}}{p_{99} - p_{1}},\ 0\right),\ 255\right),
+\end{equation}
+com $p_{1}$ e $p_{99}$ calculados com os três canais juntos, porque o defeito muda os três canais igual, e um alongamento por canal mudaria a proporção entre as cores. Antes de rodar, previmos que ele podia piorar ADI e BACK, quase uniformes, que perdem o brilho absoluto.
+
+Com os dois (sufixo ab), o filtro vem antes, para o alongamento não ampliar o ruído. O $\sigma$ de 0,8 e os percentis 1 e 99 foram fixados antes e não foram ajustados depois.
+
+\section{Variantes M2 a M5 e aumentação}
+\label{sec:variantes}
+
+Dentro de cada família, só o pré-processamento ou a aumentação mudam; o resto é igual ao M1.
+\begin{itemize}
+\item[M2:] os pré-processamentos da Seção~\ref{sec:diagnostico} (M2a, M2b e M2ab), no treino e na predição.
+\item[M3:] aumentação, fixada antes de rodar o M3 (D12). Cada imagem de treino recebe, com chance de 50\%, um defeito de tipo sorteado e intensidade uniforme nas faixas $b$ de $-$0,20 a 0,20 e $c$ de 0,80 a 1,40, $q$ de 15 a 90, $\sigma$ do desfoque de 0,3 a 2,0 e desvio do ruído de 2 a 20, que cobrem as intensidades da estressada e também as da robustez. Na família B o sorteio muda a cada época; na A, em que as features são calculadas uma vez, é feito uma vez, com a semente 42.
+\item[M4:] aumentação mais a variante do M2 com maior F1 estressado na família, escolhida antes de rodar o M4 (D13): A-M2ab e B-M2a, que empatou com o B-M2ab e é mais simples (Seção~\ref{sec:protocolo}).
+\item[M5:] o M4 com 18.000 imagens de treino, as 9.000 limpas mais uma cópia de cada, sempre com defeito (D14). Previmos antes que o A-M5 recuperaria parte do F1 limpo perdido pelo A-M4, por ver todas as imagens limpas, e que o B-M5 empataria com o B-M4, que já vê cada imagem limpa e com defeito ao longo das épocas.
+\end{itemize}
+
+\section{Protocolo de comparação e escolha do modelo final}
 \label{sec:protocolo}
 
-O treino usa só o train.csv, e as escolhas usam a validação limpa e a estressada. A robustez oficial só foi usada depois do congelamento. Como as classes são balanceadas, o F1-macro fica perto da acurácia na validação limpa. Usamos o F1-macro porque ele dá o mesmo peso a cada classe, e o F1 por classe para ver onde o modelo erra (Tabela~\ref{tab:classes}).
+Bootstrap. Para comparar dois modelos, sorteamos com reposição 2.250 índices de imagem, 1.000 vezes, com a semente 42, e calculamos a diferença de F1-macro entre os dois nas mesmas imagens sorteadas (bootstrap pareado). O intervalo de 95\% vai do percentil 2,5 ao 97,5 dessas diferenças. Na estressada, os mesmos índices valem para as 12 condições.
 
-Validação estressada (D2). Como a robustez não pode guiar escolhas, aplicamos às 2.250 imagens da validação 4 defeitos em 3 intensidades, 12 condições, na direção da robustez e cercando os valores dela sem repeti-los: $(b, c)$ igual a (0,05; 1,05), (0,10; 1,15) e (0,20; 1,30); $q$ igual a 70, 50 e 20; $\sigma$ do desfoque igual a 0,6, 1,0 e 1,8; desvio do ruído igual a 5, 10 e 18. A medida é o F1-macro médio nas 12 condições.
+Sementes. A diferença entre treinos com sementes diferentes pode ser do tamanho da diferença entre variantes~\cite{bouthillier2021}. Por isso, na família B uma diferença só é consistente se o intervalo, com a semente 42, não contém zero e as três sementes apontam na mesma direção; na família A, com uma semente, basta o intervalo. Por esse critério, o B-M2ab e o B-M2a empataram ($-$0,21 ponto, [$-$0,49; +0,07], sementes em direções diferentes).
 
-Regra de escolha (D11), fixada antes do M3. São elegíveis os modelos com F1 limpo no máximo 1 ponto abaixo do A-M1. Vence o maior F1 estressado médio, se superar o A-M1. Se o intervalo de 95\% da diferença entre os dois melhores contém zero, fica o mais simples, e entre famílias, o clássico. Na família B vale a média das seeds.
+Regra de escolha, fixada antes de rodar o M3 (D11). São elegíveis os modelos com F1 limpo no máximo 1 ponto abaixo do A-M1. Vence o maior F1 estressado médio, se superar o A-M1. Se o intervalo de 95\% da diferença entre os dois melhores contém zero, há empate, e fica o mais simples; entre famílias, o clássico. Na família B vale a média das sementes.
 
-A regra deixou uma ambiguidade, resolvida antes de usar a robustez (D15). O B-M5 teve o maior F1 estressado (0,9860), e o B-M3, o segundo (0,9845). A diferença com a seed 42 é de +0,23 ponto, [+0,08; +0,39], mas as seeds dão +0,23, +0,26 e $-$0,04. Pelo intervalo não há empate; pelo critério de consistência da família B, abaixo, há. Adotamos o segundo, já usado no D13, porque o intervalo mede só a variação entre imagens, e a vantagem média do B-M5 (0,15 ponto) é menor que o desvio entre as suas seeds (0,16). Registramos as duas leituras, porque a outra poria o nosso pré-processamento no modelo final.
+Empate. A regra deixou uma ambiguidade, resolvida antes de usar a robustez (D15). O B-M5 teve o maior F1 estressado (0,9860), e o B-M3, o segundo (0,9845). A diferença com a semente 42 é de +0,23 ponto, [+0,08; +0,39], mas as sementes dão +0,23, +0,26 e $-$0,04: pelo intervalo não há empate, pelo critério das sementes há. Adotamos o segundo, o mesmo da escolha do B-M4, porque o intervalo mede só a variação entre imagens, e a vantagem média do B-M5 (0,15 ponto) é menor que o desvio entre as suas sementes (0,16). Registramos as duas leituras, porque a outra poria o nosso pré-processamento no modelo final.
 
-Bootstrap e seeds. Sorteamos com reposição 2.250 índices de imagem, 1.000 vezes, com seed 42, e calculamos a diferença de F1-macro entre os dois modelos nas mesmas imagens; o intervalo de 95\% vai do percentil 2,5 ao 97,5. Na estressada, os mesmos índices valem para as 12 condições. Como a diferença entre seeds pode ser do tamanho da diferença entre variantes~\cite{bouthillier2021}, na família B uma diferença só é consistente se o intervalo, com a seed 42, não contém zero e as três seeds apontam na mesma direção. Na família A, com uma seed, basta o intervalo.
+Congelamento. Os modelos e a escolha do final ficaram fixos na versão do código marcada como congelamento (commit 16fa642). Só depois rodamos a robustez, uma vez por modelo e semente, só para relatar (D16).
 
-Congelamento. Os modelos e a escolha do final ficaram fixos no commit com a tag congelamento (16fa642). Só depois rodamos a robustez, uma vez por modelo e seed, só para relatar (D16).
-
-Hardware e tempos. Usamos um notebook com Intel Core 5 210H (8 núcleos e 12 threads), 16 GB de RAM, GPU RTX 3050 de 6 GB e Windows 11. Cada treino da família B levou de 13,1 a 14,5 minutos na GPU, e o do M5, de 24,0 a 24,1. A família A roda em CPU: as features do treino levam de 87,7 a 153,0 s, e a regressão logística, de 0,9 a 3,7 s. A inferência dos entregáveis, em CPU com 4 threads e contando a leitura das imagens, levou 61,8 s na validação e 64,8 s na robustez. O limite é de 10 minutos numa máquina de 4 núcleos e 8 GiB, onde não medimos.
+Hardware e tempos. Usamos um notebook com Intel Core 5 210H (8 núcleos e 12 threads), 16 GB de RAM, GPU RTX 3050 de 6 GB e Windows 11. Cada treino da família B levou de 13,1 a 14,5 minutos na GPU, e o do M5, de 24,0 a 24,1. A família A roda em CPU: as features do treino levam de 87,7 a 153,0 s, e a regressão logística, de 0,9 a 3,7 s. A inferência dos entregáveis, em CPU com 4 threads e contando a leitura das imagens, levou 61,8 s na validação e 64,8 s na robustez. O limite é de 10 minutos numa máquina de 4 núcleos e 8 GiB.
 
 \begin{table*}[!t]
-\renewcommand{\arraystretch}{1.15}
-\caption{F1-macro na validação limpa, média das 12 condições da validação estressada e robustez oficial. As quedas são o F1 limpo menos o F1 com defeito, em pontos (1 ponto vale 0,01). Família A com a seed 42; família B com a média das seeds 42, 43 e 44 e o desvio padrão entre elas entre parênteses. Modelo final: B-M3.}
+\renewcommand{\arraystretch}{1.1}
+\caption{F1-macro na validação limpa, média das 12 condições da validação estressada e robustez oficial. Quedas em pontos: F1 limpo menos F1 com defeito. Família A com a semente 42; família B com a média das sementes 42, 43 e 44 e o desvio padrão entre elas entre parênteses. Modelo final: B-M3.}
 \label{tab:principal}
 \centering
 \footnotesize
@@ -166,8 +209,8 @@ B-M5 & 0,9888 (0,0019) & 0,9860 (0,0016) & 0,28 (0,06) & 0,9867 (0,0019) & 0,21 
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.8\textwidth]{queda_por_intensidade.png}
-\caption{Queda do F1-macro, em pontos, em cada condição da validação estressada, para os baselines (A-M1 e B-M1), as variantes com a técnica A (A-M2a e B-M2a) e o modelo final (B-M3). Família B com a média das três seeds.}
+\includegraphics[width=0.72\textwidth]{queda_por_intensidade.png}
+\caption{Queda do F1-macro, em pontos, em cada condição da validação estressada, para os baselines (A-M1 e B-M1), as variantes com o filtro gaussiano (A-M2a e B-M2a) e o modelo final (B-M3). Família B com a média das três sementes.}
 \label{fig:queda}
 \end{figure*}
 
@@ -175,9 +218,9 @@ B-M5 & 0,9888 (0,0019) & 0,9860 (0,0016) & 0,28 (0,06) & 0,9867 (0,0019) & 0,21 
 \label{sec:resultados}
 
 \begin{table}[!t]
-\renewcommand{\arraystretch}{1.15}
+\renewcommand{\arraystretch}{1.1}
 \setlength{\tabcolsep}{4pt}
-\caption{Bootstrap pareado: diferença de F1-macro em pontos, primeiro modelo menos o segundo, com a seed 42, e intervalo de 95\%, na validação limpa (L) ou estressada (E). Cons.: diferença consistente.}
+\caption{Bootstrap pareado com a semente 42: diferença de F1-macro em pontos e intervalo de 95\%, na validação limpa (L) ou estressada (E). Cons.: diferença consistente.}
 \label{tab:bootstrap}
 \centering
 \footnotesize
@@ -202,33 +245,33 @@ B-M5 menos B-M3 & E & +0,23 & [+0,08; +0,39] & não \\
 \end{tabular}
 \end{table}
 
-Baselines e H1. A Tabela~\ref{tab:principal} traz todos os modelos, e a Tabela~\ref{tab:bootstrap}, o bootstrap. Os dois baselines perdem F1-macro nos quatro defeitos (Fig.~\ref{fig:queda}), e a perda depende do tipo. A queda média por tipo foi de 45,23 pontos no ruído, 35,40 no brilho e contraste, 29,97 no desfoque e 9,00 no JPEG no A-M1, e de 30,29, 8,64, 6,45 e 3,09 no B-M1. A família A sofre muito mais com brilho e contraste, que muda direto as features de cor, e a CNN cai forte com ruído e desfoque; no ruído forte, o B-M1 perde 84,92 pontos, mais que o A-M1 (68,58). O JPEG derrubou menos os dois, sem o sinal de atalho de compressão que a H1 deixava em aberto. A CNN supera o clássico em 10,65 pontos no limpo e 27,91 na estressada. A H1 se confirma.
+Baselines e H1. A Tabela~\ref{tab:principal} traz todos os modelos, e a Tabela~\ref{tab:bootstrap}, o bootstrap. Os dois baselines perdem F1-macro nos quatro defeitos, e a perda depende do tipo (Fig.~\ref{fig:queda}): a queda média foi de 45,23 pontos no ruído, 35,40 no brilho e contraste, 29,97 no desfoque e 9,00 no JPEG no A-M1, e de 30,29, 8,64, 6,45 e 3,09 no B-M1. A família A sofre muito mais com brilho e contraste, que muda direto as features de cor, e a CNN cai forte com ruído e desfoque; no ruído forte, o B-M1 perde 84,92 pontos, mais que o A-M1 (68,58). O JPEG derrubou menos os dois, sem o sinal de atalho de compressão que a H1 deixava em aberto. A H1 se confirma. A CNN supera o clássico em 10,65 pontos no limpo e 27,91 na estressada. Nossa hipótese é que parte da diferença no limpo venha da regressão logística da família A, que só traça fronteiras lineares sobre 64 features fixas; não testamos um classificador clássico não linear.
 
-Pré-processamento e H2. A técnica A reduziu a queda no ruído de 45,23 para 11,21 pontos na família A e de 30,29 para 1,98 na B; no ruído forte, o B-M2a perde 4,72 pontos. Na validação limpa, o B-M2a perde 0,31 ponto de forma consistente, abaixo do limite de 1 ponto que prevíamos, e o A-M2a não perde. No desfoque, cujo efeito era incerto, A ajudou um pouco: a queda foi de 29,97 para 24,75 na família A e de 6,45 para 4,28 na B. A H2 se confirma para a técnica A.
+Pré-processamento e H2. O filtro gaussiano reduziu a queda no ruído de 45,23 para 11,21 pontos na família A e de 30,29 para 1,98 na B; no ruído forte, o B-M2a perde 4,72 pontos. No limpo, o B-M2a perde 0,31 ponto de forma consistente, abaixo do limite de 1 ponto que tínhamos previsto para a família B (D10), e o A-M2a não perde. No desfoque, em que não sabíamos se o filtro ia ajudar, a queda foi de 29,97 para 24,75 na família A e de 6,45 para 4,28 na B. A H2 se confirma para o filtro gaussiano.
 
-A técnica B teve resultado negativo na família B. Na família A, ela reduziu a queda no brilho e contraste de 35,40 para 27,58 pontos, mas a diferença na validação limpa foi de $-$1,83 ponto. Na família B, a queda no brilho e contraste aumentou de 8,64 para 11,69. O B-M2b ainda melhora a média da estressada em 5,32 pontos, mas o ganho vem do ruído (queda de 30,29 para 7,13), e não do defeito para o qual a técnica foi escolhida. O risco previsto para ADI e BACK apareceu (Seção~\ref{sec:erros}).
+O alongamento de contraste teve resultado negativo na família B. Na A, ele reduziu a queda no brilho e contraste de 35,40 para 27,58 pontos, mas a diferença no limpo foi de $-$1,83 ponto. Na B, a queda no brilho e contraste aumentou de 8,64 para 11,69. O B-M2b ainda melhora a estressada em 5,32 pontos, mas pelo ruído (queda de 30,29 para 7,13), e não pelo defeito para o qual foi escolhido. O risco previsto para ADI e BACK apareceu (Seção~\ref{sec:erros}).
 
-A H4 ficou inconclusiva, porque depende da medida, e não fixamos a medida antes. Em pontos, o pré-processamento ajuda mais a família A: a queda média diminuiu 16,38 pontos no A-M2ab e 7,47 no B-M2ab. Em proporção da queda do M1, ajuda mais a B: 55\% no A-M2ab e 62\% no B-M2ab. No M2b, as duas medidas favorecem a família B: 4,45 pontos (15\%) no A-M2b e 5,03 (42\%) no B-M2b.
+A H4 ficou inconclusiva, porque depende da medida, que não fixamos antes. Em pontos, o pré-processamento ajuda mais a família A: a queda média diminuiu 16,38 pontos no A-M2ab e 7,47 no B-M2ab. Em proporção da queda do M1, ajuda mais a B: 55\% no A-M2ab e 62\% no B-M2ab. No M2b, as duas medidas favorecem a família B: 4,45 pontos (15\%) no A-M2b e 5,03 (42\%) no B-M2b.
 
-Aumentação e H3. Treinar com defeitos reduziu a queda muito mais que pré-processar. O B-M3 cai 0,47 ponto na estressada, contra 12,12 do B-M1, sem diferença consistente no limpo. No brilho e contraste, a queda do B-M3 é 0,52, contra 11,69 do B-M2b, como em Tellez et al.~\cite{tellez2019}. Na família A, a aumentação reduz a queda (7,65 no A-M3 e 4,43 no A-M4), mas custa F1 limpo. A H3 se confirma para os tipos e intensidades vistos no treino, porque as faixas da aumentação cobrem a estressada e também a robustez. Das hipóteses do D14, a do A-M5 se confirma: ele recupera 0,99 ponto no limpo contra o A-M4 e melhora 0,68 na estressada. A do empate entre B-M5 e B-M4 foi refutada na estressada, com +0,38 ponto e as três seeds positivas, mas a seed 44 com só +0,06.
+Aumentação e H3. Treinar com defeitos reduziu a queda muito mais que pré-processar. O B-M3 cai 0,47 ponto na estressada, contra 12,12 do B-M1, sem diferença consistente no limpo. No brilho e contraste, a queda do B-M3 é 0,52, contra 11,69 do B-M2b, como em Tellez et al.~\cite{tellez2019}. Na família A, a aumentação reduz a queda (7,65 no A-M3 e 4,43 no A-M4), mas custa F1 limpo. A H3 se confirma para os tipos e intensidades vistos no treino. Das previsões feitas antes do M5 (Seção~\ref{sec:variantes}), a do A-M5 se confirma: ele recupera 0,99 ponto no limpo contra o A-M4 e melhora 0,68 na estressada. A do empate entre B-M5 e B-M4 foi refutada na estressada, com +0,38 ponto e as três sementes positivas, mas a semente 44 com só +0,06.
 
-Estressada e robustez. As duas medidas de queda ordenam os 14 modelos quase da mesma forma, com correlação de Spearman de 0,98 (Fig.~\ref{fig:estr_rob}). O ponto mais fora da diagonal é o B-M1, que cai 12,12 pontos na estressada e 7,71 na robustez. Nossa hipótese é que a diferença venha do ruído forte da estressada: com desvio 18, o B-M1 perde 84,92 pontos, com desvio 10, 4,47, e no ruído da robustez, com desvio 12, 9,35.
+Estressada e robustez. As duas medidas de queda ordenam os 14 modelos quase da mesma forma: a correlação de Spearman, que compara a ordem dos valores, é 0,98 (Fig.~\ref{fig:estr_rob}). O ponto mais fora da diagonal é o B-M1, que cai 12,12 pontos na estressada e 7,71 na robustez. Nossa hipótese é que a diferença venha do ruído forte da estressada: com desvio 18, o B-M1 perde 84,92 pontos, com desvio 10, 4,47, e no ruído da robustez, com desvio 12, 9,35.
 
 \begin{figure}[!t]
 \centering
-\includegraphics[width=0.82\columnwidth]{estressada_vs_robustez.png}
+\includegraphics[width=0.7\columnwidth]{estressada_vs_robustez.png}
 \caption{Queda média na validação estressada contra a queda na robustez oficial, nos 14 modelos, em escala logarítmica. Correlação de Spearman: 0,98.}
 \label{fig:estr_rob}
 \end{figure}
 
-Modelo final. Pela regra do D11, eram elegíveis o A-M1, o A-M2a e todos os modelos da família B. Com o empate entre B-M5 e B-M3 (Seção~\ref{sec:protocolo}), ficou o B-M3, que supera o A-M1 em 40,02 pontos na estressada. Os CSVs entregues saem do B-M3 com a seed 42, gerados em CPU: F1-macro 0,9889 na validação e 0,9837 na robustez, uma queda de 0,53 ponto. Como os parâmetros da robustez estão dentro das faixas do D12, essa queda pequena mostra robustez aos defeitos vistos no treino, e não a defeitos novos. Contra as predições feitas na GPU, nenhuma imagem muda de classe, e a confiança muda no máximo 0,0034 na validação e 0,0045 na robustez. O modelo final não usa as técnicas A e B, que ficam como resultado da comparação controlada.
+Modelo final. Pela regra de escolha (Seção~\ref{sec:protocolo}), eram elegíveis o A-M1, o A-M2a e todos os modelos da família B. Com o empate entre B-M5 e B-M3, ficou o B-M3, que supera o A-M1 em 40,02 pontos na estressada. Os CSVs entregues saem do B-M3 com a semente 42, gerados em CPU: F1-macro 0,9889 na validação e 0,9837 na robustez, uma queda de 0,53 ponto. Como os parâmetros da robustez estão dentro das faixas da aumentação, essa queda não mede defeitos novos. Contra as predições na GPU, nenhuma imagem muda de classe, e a confiança muda no máximo 0,0034 na validação e 0,0045 na robustez. O modelo final não usa o filtro gaussiano nem o alongamento de contraste, que ficam como resultado da comparação controlada.
 
 \section{Análise de erros}
 \label{sec:erros}
 
 \begin{table}[!t]
-\renewcommand{\arraystretch}{1.15}
-\caption{F1 por classe do B-M3 com a seed 42, nos CSVs entregues (gerados em CPU), na validação limpa e na robustez oficial.}
+\renewcommand{\arraystretch}{1.1}
+\caption{F1 por classe do B-M3 com a semente 42, nos CSVs entregues (gerados em CPU).}
 \label{tab:classes}
 \centering
 \footnotesize
@@ -251,29 +294,56 @@ F1-macro & 0,9889 & 0,9837 \\
 \end{tabular}
 \end{table}
 
-Matriz de confusão. O B-M3 com a seed 42, que gera os CSVs entregues, erra 37 das 2.250 imagens da robustez oficial (Fig.~\ref{fig:confusao}, à esquerda): 15 com ruído, 12 com JPEG, 5 com brilho e contraste e 5 com desfoque. O par mais comum é MUS previsto como STR (10 imagens). A Tabela~\ref{tab:classes} traz o F1 por classe desse modelo: STR tem o menor F1 na validação limpa (0,9746) e na robustez oficial (0,9515). Na validação limpa, o mesmo modelo prevê 8 imagens de MUS ou MUC como STR, 6 de MUS e 2 de MUC. Isso sugere que a confusão entre MUS e STR já existe sem defeito, e que os defeitos da robustez a aumentam pouco, de 6 para 10 imagens de MUS. Nossa hipótese é que ela venha da semelhança entre músculo liso e estroma, os dois tecidos fibrosos e rosados entre as nove classes.
+Matriz de confusão. O B-M3 com a semente 42, que gera os CSVs entregues, erra 37 das 2.250 imagens da robustez oficial (Fig.~\ref{fig:confusao}, à esquerda): 15 com ruído, 12 com JPEG, 5 com brilho e contraste e 5 com desfoque. O par mais comum é MUS previsto como STR (10 imagens). Na Tabela~\ref{tab:classes}, STR tem o menor F1 na validação limpa (0,9746) e na robustez oficial (0,9515). No limpo, o mesmo modelo já prevê 6 imagens de MUS e 2 de MUC como STR. Isso sugere que a confusão entre MUS e STR existe sem defeito, e que os defeitos da robustez a aumentam pouco, de 6 para 10 imagens de MUS. Nossa hipótese é que ela venha da semelhança entre músculo liso e estroma, os dois tecidos fibrosos e rosados.
 
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{confusao.png}
-\caption{Matrizes de confusão, com a classe real nas linhas. À esquerda, o B-M3 na robustez oficial. À direita, o B-M1 no ruído forte da validação estressada ($\sigma = 18$), em que a maior parte das imagens vai para BACK. Seed 42.}
+\caption{Matrizes de confusão (classe real nas linhas), semente 42. À esquerda, o B-M3 na robustez oficial; à direita, o B-M1 no ruído forte da estressada ($\sigma = 18$), em que a maior parte das imagens vai para BACK.}
 \label{fig:confusao}
 \end{figure}
 
-Atalho do BACK. No ruído forte, o B-M1 prevê 1.974 das 2.250 imagens como BACK, e 1.724 dos seus 1.925 erros vão para essa classe (Fig.~\ref{fig:confusao}, à direita). Na penúltima camada do B-M1, 95,2\% das imagens com ruído forte que não são BACK têm como vizinho mais próximo uma imagem limpa de BACK; no B-M3, 0,0\%. Nossa hipótese, apoiada nesses 95,2\%, é que o B-M1 reconheça BACK por uma pista que o ruído imita, e não pela ausência de tecido; não testamos que pista é essa. O filtro da técnica A desfaz a maior parte desses erros: o B-M2a corrige 1.817 dos 1.925 erros do B-M1 no ruído forte e 2.316 na estressada inteira, onde passa a errar 320 imagens que o B-M1 acertava.
+Atalho do BACK. No ruído forte, o B-M1 prevê 1.974 das 2.250 imagens como BACK, e 1.724 dos seus 1.925 erros vão para essa classe (Fig.~\ref{fig:confusao}, à direita). Na penúltima camada do B-M1, a última antes da camada final, 95,2\% das imagens com ruído forte que não são BACK têm como vizinho mais próximo (a imagem com os valores mais parecidos nessa camada) uma imagem limpa de BACK; no B-M3, 0,0\%. Nossa hipótese, apoiada nesses 95,2\%, é que o B-M1 reconheça BACK por uma pista que o ruído imita, e não pela ausência de tecido; não testamos que pista é essa. O filtro gaussiano desfaz a maior parte desses erros: o B-M2a corrige 1.817 dos 1.925 erros do B-M1 no ruído forte e 2.316 na estressada inteira, onde passa a errar 320 imagens que o B-M1 acertava.
 
-Técnica B e ADI. No brilho e contraste forte, o B-M2b manda 208 das 250 imagens de ADI para BACK e acerta só 36, contra 230 acertos do B-M1 (Fig.~\ref{fig:tecnica_b}). Das 208, o B-M1 acerta 192. Depois do alongamento, o fundo claro do tecido adiposo satura em branco e as membranas escurecem, e o modelo põe a imagem em BACK com confiança alta. Era o risco previsto no D10 para as classes quase uniformes, que perdem o brilho absoluto com o alongamento.
+Alongamento e ADI. No brilho e contraste forte, o B-M2b manda 208 das 250 imagens de ADI para BACK e acerta só 36, contra 230 acertos do B-M1 (Fig.~\ref{fig:alongamento}). Das 208, o B-M1 acerta 192. Nas imagens da figura, depois do alongamento, o fundo claro do tecido adiposo satura em branco e as membranas escurecem. Nossa hipótese é que por isso o modelo ponha a imagem em BACK, com confiança alta; não testamos essa causa.
 
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{erros_tecnica_b.png}
-\caption{Imagens de ADI no brilho e contraste forte que o B-M1 acerta e o B-M2b manda para BACK, sorteadas com a seed 42. Em cima, acertos do B-M1, como ele as recebe, com a classe prevista e a confiança; embaixo, como o B-M2b as recebe, depois do alongamento entre os percentis 1 e 99.}
-\label{fig:tecnica_b}
+\caption{Imagens de ADI no brilho e contraste forte que o B-M1 acerta e o B-M2b manda para BACK, sorteadas com a semente 42. Em cima, como o B-M1 as recebe, com a classe prevista e a confiança; embaixo, como o B-M2b as recebe, depois do alongamento.}
+\label{fig:alongamento}
 \end{figure}
 
-Erros confiantes. Os erros do B-M3 não têm sempre confiança baixa. Entre os exemplos da robustez há MUC previsto como DEB com confiança 1,00, MUS como STR com 0,99 e ADI como STR com 0,96. A confiança sozinha não separa os erros.
+Erros confiantes. Entre os erros do modelo final na robustez há MUC previsto como DEB com confiança 1,00, MUS como STR com 0,99 e ADI como STR com 0,96: a confiança sozinha não separa os erros. O Apêndice~\ref{ap:alem} mostra as regiões da imagem que mais pesaram em três erros (Grad-CAM).
 
-Grad-CAM. Aplicamos o Grad-CAM~\cite{selvaraju2017} na última camada convolucional em três erros (Fig.~\ref{fig:gradcam}), com o teste de sanidade de Adebayo et al.~\cite{adebayo2018}: embaralhamos os valores de cada tensor de pesos e recalculamos o BatchNorm com 512 imagens do treino, sem rótulo, porque sem isso o mapa da rede embaralhada fica vazio. Se o mapa do modelo refletisse só a estrutura da imagem, a rede embaralhada daria um mapa parecido. A correlação de Spearman entre os dois mapas foi 0,24 no B-M1 e 0,14 no B-M3, mas 0,61 no B-M2b: nesse caso boa parte do mapa vem da própria imagem, e não o interpretamos. Nos outros dois, só descrevemos o mapa, porque passar no teste não mostra que ele indica a causa do erro. No B-M1 com ruído forte, o mapa de BACK fica nas áreas claras entre as membranas.
+\section{Limitações}
+
+\begin{itemize}
+\item Os defeitos são sintéticos e implementados por nós; sem dados externos, não medimos uma mudança real de laboratório ou de scanner.
+\item Validação e robustez usam as mesmas imagens de base, e as intensidades da estressada foram escolhidas conhecendo os parâmetros públicos da robustez, sem usar resultado dela.
+\item As faixas da aumentação cobrem a estressada e a robustez, que saem otimistas para M3 a M5 e não medem defeitos novos.
+\item Não há divisão por paciente, e o conjunto tem atalhos de JPEG e cor por classe.
+\item A receita da família B foi escolhida no B-M1, com imagens limpas, o que pode favorecer o M1; o M3 e o M4 talvez precisassem de mais épocas.
+\item Há erros com confiança alta.
+\item A família A tem uma semente só, e o bootstrap mede a variação entre imagens, e não entre treinos.
+\item O tempo de inferência foi medido no nosso notebook, e não na máquina mínima do enunciado.
+\end{itemize}
+
+\section{Engenharia Assistida por IA}
+
+Utilizamos exclusivamente o Claude (Anthropic) como ferramenta de apoio, pela interface web e pelo Claude Code no VS Code, que também escreveu e executou código, editou os arquivos do projeto e redigiu o texto deste relatório a partir das nossas instruções. Todo o planejamento experimental partiu de discussões prévias entre os integrantes do grupo; levamos nossas propostas ao Claude para estruturá-las formalmente e gerar críticas sobre os caminhos escolhidos. A partir dessas críticas e de análise própria, ajustamos etapas do plano e optamos por testar empiricamente diferentes metodologias e famílias de modelos em vez de aceitar sugestões da IA sem verificação. O desenvolvimento seguiu um ciclo contínuo de revisão crítica: cada trecho de código escrito, sugerido ou adaptado com auxílio da IA, incluindo a refatoração de algoritmos aproveitados de projetos anteriores do grupo em Machine Learning, Mineração de Dados e Redes Neurais (como a base da CNN e do classificador clássico), foi revisado por nós, e o texto do relatório, estruturado a partir de modelos de relatórios de Iniciação Científica e disciplinas anteriores, foi revisado por nós para eliminar imprecisões, alucinações ou termos artificiais. Toda a propriedade intelectual, formulação de hipóteses e tomada de decisão pertence integralmente ao grupo, com registro datado antes da visualização dos resultados em notas/decisoes.md. O único modelo externo são os pesos do ImageNet da EfficientNet-B0, do torchvision, executados localmente, e não usamos dados adicionais. Verificamos os resultados assim: todo CSV de predição da validação e da robustez passou pelo avaliador oficial da disciplina, e as métricas calculadas em Python, usadas também na estressada, foram conferidas com ele; as perturbações e o pré-processamento têm testes próprios; um novo treino do B-M1 com a mesma semente reproduziu o original bit a bit; as comparações usam bootstrap e três sementes; e um script confere os números deste texto contra os arquivos de resultados e o registro de decisões.
+
+\bibliographystyle{IEEEtran}
+\bibliography{referencias}
+
+% o apendice fica depois das referencias e nao conta no limite de seis paginas do corpo
+\appendices
+\section{Além do enunciado}
+\label{ap:alem}
+
+O enunciado pede ao menos uma proposta de processamento de imagens, que aqui é o M2. Fizemos também os modelos com aumentação (M3 a M5) e, para a apresentação, visualizações feitas depois do congelamento, sem mudar modelo, escolha ou resultado (D17). São o UMAP~\cite{mcinnes2018}, que desenha em duas dimensões a penúltima camada do B-M1 e do B-M3 e de onde sai o vizinho mais próximo da Seção~\ref{sec:erros}, o Grad-CAM, a passagem de uma imagem pelos blocos da rede e um treino de demonstração do B-M1 com a semente 42, guardando os pesos de cada época. Esse treino repetiu o original bit a bit: mesma curva, nenhuma imagem mudando de classe e diferença 0 entre os pesos. Só com os pesos do ImageNet e a camada final ao acaso, o F1-macro era 0,1081; depois da primeira época, 0,9704.
+
+Grad-CAM. O Grad-CAM~\cite{selvaraju2017} mostra as regiões da imagem que mais pesaram na nota do modelo para uma classe. Aplicamos na última camada convolucional em três erros (Fig.~\ref{fig:gradcam}), com o teste de sanidade de Adebayo et al.~\cite{adebayo2018}: embaralhamos os valores de cada conjunto de pesos e recalculamos as médias da normalização por lote (BatchNorm) com 512 imagens do treino, sem rótulo, porque sem isso o mapa da rede embaralhada fica vazio. Se o mapa do modelo refletisse só a estrutura da imagem, a rede embaralhada daria um mapa parecido. A correlação de Spearman entre os dois mapas foi 0,24 no B-M1 e 0,14 no B-M3, mas 0,61 no B-M2b: nesse caso boa parte do mapa vem da própria imagem, e não o interpretamos. Nos outros dois, só descrevemos o mapa, porque passar no teste não mostra que ele indica a causa do erro. No B-M1 com ruído forte, o mapa de BACK fica nas áreas claras entre as membranas.
 
 \begin{figure}[!t]
 \centering
@@ -281,29 +351,5 @@ Grad-CAM. Aplicamos o Grad-CAM~\cite{selvaraju2017} na última camada convolucio
 \caption{Grad-CAM de três erros (linhas) e teste de sanidade. Colunas: a imagem como o modelo a recebe, o mapa do modelo e o mapa da rede com os pesos embaralhados, com a correlação de Spearman entre os dois mapas. Na linha do meio (0,61), o mapa não é interpretável.}
 \label{fig:gradcam}
 \end{figure}
-
-\section{Limitações}
-
-\begin{itemize}
-\item As perturbações são sintéticas e implementadas por nós; sem dados externos, não medimos uma mudança de domínio real.
-\item Validação e robustez usam as mesmas imagens de base, e decidimos na validação. As intensidades da estressada foram escolhidas conhecendo os parâmetros públicos da robustez, sem usar resultado dela.
-\item As faixas da aumentação cobrem a estressada, que sai otimista para M3 a M5. A robustez oficial não influiu na escolha dos modelos, mas não é independente da aumentação, porque os parâmetros dela também estão dentro das faixas do D12. A queda pequena do M3 na robustez mostra robustez aos tipos e intensidades de defeito vistos no treino, e não a defeitos novos.
-\item Não há divisão por paciente, e o conjunto tem atalhos de JPEG e cor por classe.
-\item A receita da família B foi escolhida no B-M1, com imagens limpas, o que pode favorecer o M1; o M3 e o M4 talvez precisassem de mais épocas.
-\item Há erros com confiança alta. Do Grad-CAM só descrevemos o mapa, e num dos três casos o mapa fica parecido com o da rede embaralhada.
-\item A família A tem uma seed só, e o bootstrap mede a variação entre imagens, e não entre treinos.
-\item O tempo de inferência foi medido no nosso notebook, e não na máquina mínima do enunciado.
-\end{itemize}
-
-\section{Engenharia Assistida por IA}
-
-Utilizamos exclusivamente o Claude (Anthropic) como ferramenta de apoio, pela interface web e pelo Claude Code no VS Code, que também escreveu e executou código, editou os arquivos do projeto e redigiu o texto deste relatório a partir das nossas instruções. Todo o planejamento experimental partiu de discussões prévias entre os integrantes do grupo; levamos nossas propostas ao Claude para estruturá-las formalmente e gerar críticas sobre os caminhos escolhidos. A partir dessas críticas e de análise própria, ajustamos etapas do plano e optamos por testar empiricamente diferentes metodologias e famílias de modelos em vez de aceitar sugestões da IA sem verificação. O desenvolvimento seguiu um ciclo contínuo de revisão crítica: cada trecho de código escrito, sugerido ou adaptado com auxílio da IA, incluindo a refatoração de algoritmos aproveitados de projetos anteriores do grupo em Machine Learning, Mineração de Dados e Redes Neurais (como a base da CNN e do classificador clássico), foi revisado por nós, e o texto do relatório, estruturado a partir de modelos de relatórios de Iniciação Científica e disciplinas anteriores, foi revisado por nós para eliminar imprecisões, alucinações ou termos artificiais. Toda a propriedade intelectual, formulação de hipóteses e tomada de decisão pertence integralmente ao grupo, com registro datado antes da visualização dos resultados em notas/decisoes.md. O único modelo externo são os pesos do ImageNet da EfficientNet-B0, do torchvision, executados localmente, e não usamos dados adicionais. Verificamos os resultados assim: todo CSV de predição da validação e da robustez passou pelo avaliador oficial da disciplina, e as métricas calculadas em Python, usadas também na estressada, foram conferidas com ele; as perturbações e o pré-processamento têm testes próprios; um novo treino do B-M1 com a mesma seed reproduziu o original bit a bit; as comparações usam bootstrap e três seeds; e um script confere os números deste texto contra os arquivos de resultados e o registro de decisões.
-
-\section{Além do enunciado}
-
-O enunciado pede ao menos uma proposta de processamento de imagens, que aqui é o M2. Fizemos também os modelos com aumentação (M3 a M5) e, para a apresentação (D17), visualizações feitas depois do congelamento, sem mudar modelo, escolha ou resultado: o UMAP~\cite{mcinnes2018} da penúltima camada do B-M1 e do B-M3, de onde sai o vizinho mais próximo da Seção~\ref{sec:erros}, o Grad-CAM, a passagem de uma imagem pelos blocos da rede e um treino de demonstração do B-M1 com a seed 42, guardando os pesos de cada época. Esse treino repetiu o original bit a bit: mesma curva, nenhuma imagem mudando de classe e diferença 0 entre os pesos. Só com os pesos do ImageNet e a camada final ao acaso, o F1-macro era 0,1081; depois da primeira época, 0,9704.
-
-\bibliographystyle{IEEEtran}
-\bibliography{referencias}
 
 \end{document}
