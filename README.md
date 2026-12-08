@@ -131,8 +131,6 @@ Os CSVs entregues são `resultados/final/predictions_validation.csv` e `resultad
 
 Cada decisão do trabalho (D1 a D17) está em `notas/decisoes.md`, com a data, registrada antes do resultado que ela usa. O log dos experimentos está em `resultados/log_experimentos.md`.
 
-Os pesos do modelo final ficam em `modelos/B-M3_seed42.pt`. O zip da entrega já traz o arquivo. Quem clonar o repositório baixa o arquivo da release `entrega`, em https://github.com/Radulf147/pathoshift-robustez/releases/tag/entrega, e coloca em `modelos/`.
-
 Para gerar os dois CSVs de novo, em CPU, com os pesos em `modelos/B-M3_seed42.pt` e o pacote de dados em `data/`:
 
 ```powershell
