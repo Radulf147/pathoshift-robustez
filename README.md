@@ -1,6 +1,6 @@
 # PathoShift
 
-Trabalho da disciplina de Processamento de Imagem.
+Trabalho da disciplina de Processamento de Imagem. O código e os resultados estão em https://github.com/Radulf147/pathoshift-robustez.
 
 ## Estrutura
 

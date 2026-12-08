@@ -68,7 +68,7 @@ Comparamos duas famílias de classificadores. A família A, que usa regressão l
 \item[H4.] O pré-processamento ajuda mais a família A do que a CNN, porque a CNN aprende parte da correção sozinha.
 \end{itemize}
 
-Cada decisão foi registrada com data, antes de vermos o resultado que ela usa, em notas/decisoes.md, entregue com o código. A Tabela~\ref{tab:decisoes} resume as decisões D1 a D17, uma por linha. No texto, o código entre parênteses, como (D9), aponta para essa tabela e para notas/decisoes.md.
+O código, os resultados e as notas do trabalho estão no repositório \url{https://github.com/Radulf147/pathoshift-robustez}. Cada decisão foi registrada com data, antes de vermos o resultado que ela usa, em notas/decisoes.md, entregue com o código. A Tabela~\ref{tab:decisoes} resume as decisões D1 a D17, uma por linha. No texto, o código entre parênteses, como (D9), aponta para essa tabela e para notas/decisoes.md.
 
 \begin{table}[!htb]
 \renewcommand{\arraystretch}{1.05}
@@ -163,7 +163,7 @@ Parte do nome & Significado \\
 \hline
 Prefixo A ou B & família A (regressão logística) ou B (CNN) \\
 M1 & baseline, com imagens limpas e sem pré-processamento \\
-M2 & pré-processamento em toda imagem que o modelo recebe \\
+M2 & pré-processamento nas imagens do treino, da validação limpa, da validação estressada e da robustez oficial (nas imagens com defeito, depois dele) \\
 Sufixo a, b ou ab & no M2, filtro gaussiano (a), alongamento de contraste (b) ou os dois (ab) \\
 M3 & aumentação, o treino com defeitos sorteados \\
 M4 & aumentação mais o melhor M2 da família \\
@@ -266,6 +266,10 @@ B-M5 & 0,9888 (0,0019) & 0,9860 (0,0016) & 0,28 (0,06) & 0,9867 (0,0019) & 0,21 
 \section{Resultados}
 \label{sec:resultados}
 
+\textbf{Baselines e H1.} A Tabela~\ref{tab:principal} traz todos os modelos, e a Tabela~\ref{tab:bootstrap}, o bootstrap. Os dois baselines perdem F1-macro nos quatro defeitos, e a perda depende do tipo (Fig.~\ref{fig:queda}). A queda média foi de 45,23 pontos no ruído, 35,40 no brilho e contraste, 29,97 no desfoque e 9,00 no JPEG no A-M1, e de 30,29, 8,64, 6,45 e 3,09 no B-M1. A família A sofre muito mais com brilho e contraste, que muda direto as features de cor, e a CNN cai forte com ruído e desfoque; no ruído forte, o B-M1 perde 84,92 pontos, mais que o A-M1 (68,58). O JPEG derrubou menos os dois, sem o sinal de atalho de compressão que a H1 deixava em aberto. A H1 se confirma. A CNN supera a família A em 10,65 pontos no limpo e 27,91 na estressada. Nossa hipótese é que parte da diferença no limpo venha da regressão logística da família A, que só traça fronteiras lineares sobre 64 features fixas; não testamos um classificador não linear sobre essas features.
+
+% a Tabela IV vem depois do primeiro paragrafo: logo depois do titulo da secao,
+% ela ia para o topo da mesma coluna e a coluna estourava
 \begin{table}[!t]
 \renewcommand{\arraystretch}{1.1}
 \setlength{\tabcolsep}{4pt}
@@ -293,8 +297,6 @@ B-M5 menos B-M3 & E & +0,23 & [+0,08; +0,39] & não \\
 \hline
 \end{tabular}
 \end{table}
-
-\textbf{Baselines e H1.} A Tabela~\ref{tab:principal} traz todos os modelos, e a Tabela~\ref{tab:bootstrap}, o bootstrap. Os dois baselines perdem F1-macro nos quatro defeitos, e a perda depende do tipo (Fig.~\ref{fig:queda}). A queda média foi de 45,23 pontos no ruído, 35,40 no brilho e contraste, 29,97 no desfoque e 9,00 no JPEG no A-M1, e de 30,29, 8,64, 6,45 e 3,09 no B-M1. A família A sofre muito mais com brilho e contraste, que muda direto as features de cor, e a CNN cai forte com ruído e desfoque; no ruído forte, o B-M1 perde 84,92 pontos, mais que o A-M1 (68,58). O JPEG derrubou menos os dois, sem o sinal de atalho de compressão que a H1 deixava em aberto. A H1 se confirma. A CNN supera a família A em 10,65 pontos no limpo e 27,91 na estressada. Nossa hipótese é que parte da diferença no limpo venha da regressão logística da família A, que só traça fronteiras lineares sobre 64 features fixas; não testamos um classificador não linear sobre essas features.
 
 \textbf{Pré-processamento e H2.} O filtro gaussiano reduziu a queda no ruído de 45,23 para 11,21 pontos na família A e de 30,29 para 1,98 na B; no ruído forte, o B-M2a perde 4,72 pontos. No limpo, o A-M2a não perde, e o B-M2a perde 0,31 ponto de forma consistente, abaixo do limite de 1 ponto que tínhamos previsto para a família B (D10). No desfoque, em que não sabíamos se o filtro ia ajudar, a queda foi de 29,97 para 24,75 na família A e de 6,45 para 4,28 na B. A H2 se confirma para o filtro gaussiano.
 
