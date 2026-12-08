@@ -10,7 +10,7 @@ pathoshift/
 ├── docs/          # enunciado
 ├── notebooks/     # análise exploratória e resultados
 ├── src/           # scripts de treino e predição
-├── modelos/       # modelos treinados (fora do git)
+├── modelos/       # modelos treinados (fora do git, na release Pesos dos modelos)
 ├── resultados/    # CSVs de predição, métricas, figuras, log
 ├── relatorio/
 ├── README.md
@@ -114,7 +114,7 @@ python src/rodar_robustez.py
 python src/avaliar.py robustez
 ```
 
-Notebooks, na ordem, de dentro da pasta `notebooks/`. O 03 precisa do requirements-extras.txt e dos pesos de `modelos/demo/`, gerados por `python src/treino_demo.py` na GPU:
+Notebooks, na ordem, de dentro da pasta `notebooks/`. O 03 precisa do requirements-extras.txt e dos pesos de `modelos/demo/`, gerados por `python src/treino_demo.py` na GPU ou baixados da release Pesos dos modelos, no `demo.zip`:
 
 ```powershell
 cd notebooks
@@ -130,6 +130,8 @@ Conferência dos números do relatório: `python src/conferir_relatorio.py --con
 Os CSVs entregues são `resultados/final/predictions_validation.csv` e `resultados/final/predictions_robustness.csv`, do modelo final B-M3 com a seed 42. Na mesma pasta ficam as métricas do avaliador oficial e o tempo de cada manifesto em CPU.
 
 Cada decisão do trabalho (D1 a D17) está em `notas/decisoes.md`, com a data, registrada antes do resultado que ela usa. O log dos experimentos está em `resultados/log_experimentos.md`.
+
+Os pesos não vão para o git. Todos estão na release Pesos dos modelos, em https://github.com/Radulf147/pathoshift-robustez/releases/tag/pesos-dos-modelos. Para gerar os CSVs, basta baixar o `B-M3_seed42.pt` e colocar em `modelos/`. O zip entregue na disciplina já traz esse arquivo.
 
 Para gerar os dois CSVs de novo, em CPU, com os pesos em `modelos/B-M3_seed42.pt` e o pacote de dados em `data/`:
 
