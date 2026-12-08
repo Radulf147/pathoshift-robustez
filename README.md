@@ -131,7 +131,7 @@ Os CSVs entregues são `resultados/final/predictions_validation.csv` e `resultad
 
 Cada decisão do trabalho (D1 a D17) está em `notas/decisoes.md`, com a data, registrada antes do resultado que ela usa. O log dos experimentos está em `resultados/log_experimentos.md`.
 
-Os pesos não vão para o git. Todos estão na release Pesos dos modelos, em https://github.com/Radulf147/pathoshift-robustez/releases/tag/pesos-dos-modelos. Para gerar os CSVs, basta baixar o `B-M3_seed42.pt` e colocar em `modelos/`. O zip entregue na disciplina já traz esse arquivo.
+Os pesos não vão para o git. Todos estão na release Pesos dos modelos, em https://github.com/Radulf147/pathoshift-robustez/releases/tag/pesos-dos-modelos. Para gerar os CSVs, basta baixar o `B-M3_seed42.pt` e colocar em `modelos/`.
 
 Para gerar os dois CSVs de novo, em CPU, com os pesos em `modelos/B-M3_seed42.pt` e o pacote de dados em `data/`:
 
