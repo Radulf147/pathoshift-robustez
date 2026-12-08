@@ -14,9 +14,9 @@
 # O que nao bate nas fontes principais e procurado nas outras notas, no codigo, no enunciado e
 # nas saidas dos notebooks, so para dizer de onde o numero veio.
 # Contexto (--contexto):
-#   - Tabelas II e III: cada celula e comparada com a mesma coluna da mesma linha (modelo, ou
+#   - Tabelas III e IV: cada celula e comparada com a mesma coluna da mesma linha (modelo, ou
 #     comparacao e validacao) em robustez_oficial.md, comparacao_*.md e bootstrap_*.md
-#   - Tabela IV: o F1 de cada classe e o F1-macro sao comparados com os json dos entregaveis
+#   - Tabela V: o F1 de cada classe e o F1-macro sao comparados com os json dos entregaveis
 #     (resultados/final/metricas_validation.json e metricas_robustness.json), com 4 casas
 #   - texto corrido: cada decimal tem que aparecer numa linha da fonte que cite os mesmos
 #     modelos da frase (o modelo e a seed tambem saem da pasta do arquivo, como
@@ -235,8 +235,8 @@ def quatro_casas(x):
 
 
 def conferir_tabelas(linhas_tex):
-    # Tabela I (6 colunas) contra robustez_oficial.md e comparacao_*.md, Tabela II (5 colunas,
-    # L ou E na segunda) contra bootstrap_*.md e Tabela III (3 colunas, classe na primeira)
+    # Tabela III (6 colunas) contra robustez_oficial.md e comparacao_*.md, Tabela IV (5 colunas,
+    # L ou E na segunda) contra bootstrap_*.md e Tabela V (3 colunas, classe na primeira)
     # contra os json dos entregaveis. Devolve (celulas conferidas, diferencas)
     pasta = RAIZ / "resultados"
     entregaveis = [json.loads((pasta / "final" / f"metricas_{m}.json").read_text(encoding="utf-8"))
